@@ -53,6 +53,7 @@ flowchart LR
 | `srv-autenticacion` | Solo el microservicio de autenticación | Render | https://abb-srv-autenticacion.onrender.com |
 | `srv-gestion` | Solo el microservicio de gestión de personal | Render | https://abb-srv-gestion.onrender.com |
 | `srv-reportes` | Solo el microservicio de reportes | Render | https://abb-srv-reportes.onrender.com |
+| `app-movil` | App móvil en React Native (Expo) que consume los 3 servicios | iPhone con Expo Go | — (ver su `README.md`) |
 
 `GET /` en cada servicio responde `{ "estado": "activo" }`. En el plan gratis de Render el servicio se suspende tras 15 minutos sin tráfico: la primera petición puede tardar cerca de un minuto mientras despierta.
 
