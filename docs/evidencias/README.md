@@ -7,9 +7,9 @@ Capturas del sistema **desplegado en Render** (sin secretos visibles: los tokens
 | 1 | `01_render_srv-autenticacion.jpg` | Servicio desplegado en Render desde la rama `srv-autenticacion` (Live) | ✅ |
 | 2 | `02_render_srv-gestion.jpg` | Servicio desplegado en Render desde la rama `srv-gestion` (Live) | ✅ |
 | 3 | `03_render_srv-reportes.jpg` | Servicio desplegado en Render desde la rama `srv-reportes` (Live) | ✅ |
-| 4 | `04_registro.png` | `POST /api/auth/registro` → 201 | Pendiente |
-| 5 | `05_correo_verificacion.png` | Correo con el código recibido en la bandeja de entrada | Pendiente |
-| 6 | `06_verificar_y_login.png` | `POST /api/auth/verificar` → 200 y `POST /api/auth/login` → 200 con token | Pendiente |
+| 4 | `04_registro.jpg` | `POST /api/auth/registro` → 201, login sin verificar → 403 y reenvío del código → 200. El primer envío falló (EmailJS aún no aceptaba peticiones de servidor): el servicio lo informa con `correoEnviado: false` sin caerse y el reenvío funciona | ✅ |
+| 5 | `05_correo_verificacion.png` | Correo real con el código de 6 dígitos recibido en la bandeja de entrada, enviado por EmailJS desde el backend | ✅ |
+| 6 | `06_verificar_y_login.jpg` | `POST /api/auth/verificar` → 200 y `POST /api/auth/login` → 200 con token (recortado) | ✅ |
 | 7 | `07_login_google.jpg` | Flujo OAuth con Google: redirección, código de un solo uso, canje por JWT, reuso rechazado (401) y perfil | ✅ |
 | 8 | `08_login_facebook.png` | Igual que el anterior con Facebook | Pendiente |
 | 9–10 | `09-10_crud_personas_y_telefonos.jpg` | Crear, actualizar, detalle (con teléfonos y perfiles), eliminar persona (borrado lógico) y teléfono | ✅ |
