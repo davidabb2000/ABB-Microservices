@@ -2290,15 +2290,15 @@
   "variable": [
     {
       "key": "urlAuth",
-      "value": "https://srv-autenticacion.onrender.com"
+      "value": "https://abb-srv-autenticacion.onrender.com"
     },
     {
       "key": "urlGestion",
-      "value": "https://srv-gestion.onrender.com"
+      "value": "https://abb-srv-gestion.onrender.com"
     },
     {
       "key": "urlReportes",
-      "value": "https://srv-reportes.onrender.com"
+      "value": "https://abb-srv-reportes.onrender.com"
     },
     {
       "key": "correo",

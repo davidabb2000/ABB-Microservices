@@ -1,22 +1,20 @@
 # Evidencias
 
-Capturas de pantalla del sistema **desplegado** (sin secretos visibles: tapa llaves, contraseñas y tokens completos).
+Capturas del sistema **desplegado en Render** (sin secretos visibles: los tokens y códigos aparecen recortados).
 
-| # | Archivo sugerido | Qué debe mostrar |
-|---|---|---|
-| 1 | `01_render_srv-autenticacion.png` | Servicio desplegado en Render con su rama `srv-autenticacion` |
-| 2 | `02_render_srv-gestion.png` | Servicio desplegado en Render con su rama `srv-gestion` |
-| 3 | `03_render_srv-reportes.png` | Servicio desplegado en Render con su rama `srv-reportes` |
-| 4 | `04_registro.png` | `POST /api/auth/registro` → 201 |
-| 5 | `05_correo_verificacion.png` | Correo con el código recibido en la bandeja de entrada |
-| 6 | `06_verificar_y_login.png` | `POST /api/auth/verificar` → 200 y `POST /api/auth/login` → 200 con token |
-| 7 | `07_login_google.png` | Redirección a `/api/auth/oauth/resultado` con código y canje en `/oauth/token` |
-| 8 | `08_login_facebook.png` | Igual que el anterior con Facebook |
-| 9 | `09_crud_usuarios.png` | Una operación sobre personas |
-| 10 | `10_crud_telefonos.png` | Una operación sobre teléfonos |
-| 11 | `11_crud_redes.png` | Una operación sobre redes sociales |
-| 12 | `12_crud_perfiles.png` | Una operación sobre perfiles sociales |
-| 13 | `13_errores_controlados.png` | Ejemplos de 400, 401, 403, 409 con el formato `{ error, detalles }` |
-| 14 | `14_reporte_descargado.png` | Descarga del PDF desde `GET /api/reportes/personas` |
+| # | Archivo | Qué muestra | Estado |
+|---|---|---|---|
+| 1 | `01_render_srv-autenticacion.jpg` | Servicio desplegado en Render desde la rama `srv-autenticacion` (Live) | ✅ |
+| 2 | `02_render_srv-gestion.jpg` | Servicio desplegado en Render desde la rama `srv-gestion` (Live) | ✅ |
+| 3 | `03_render_srv-reportes.jpg` | Servicio desplegado en Render desde la rama `srv-reportes` (Live) | ✅ |
+| 4 | `04_registro.png` | `POST /api/auth/registro` → 201 | Pendiente |
+| 5 | `05_correo_verificacion.png` | Correo con el código recibido en la bandeja de entrada | Pendiente |
+| 6 | `06_verificar_y_login.png` | `POST /api/auth/verificar` → 200 y `POST /api/auth/login` → 200 con token | Pendiente |
+| 7 | `07_login_google.jpg` | Flujo OAuth con Google: redirección, código de un solo uso, canje por JWT, reuso rechazado (401) y perfil | ✅ |
+| 8 | `08_login_facebook.png` | Igual que el anterior con Facebook | Pendiente |
+| 9–10 | `09-10_crud_personas_y_telefonos.jpg` | Crear, actualizar, detalle (con teléfonos y perfiles), eliminar persona (borrado lógico) y teléfono | ✅ |
+| 11–12 | `11-12_crud_redes_y_perfiles.jpg` | Crear y listar redes, crear/eliminar perfil, 409 por perfil duplicado y por borrar una red con perfiles | ✅ |
+| 13 | `13_errores_controlados.jpg` | 400, 401, 404 y 409 con el formato uniforme `{ error, detalles }` en los 3 servicios | ✅ |
+| 14 | `14_reporte_descargado.jpg` | `GET /api/reportes/personas` → 200 `application/pdf` con `Content-Disposition` y el PDF abierto | ✅ |
 
-Además, guarda el PDF descargado del sistema desplegado como `docs/reporte_ejemplo.pdf`.
+PDF generado por el sistema desplegado: [`../reporte_ejemplo.pdf`](../reporte_ejemplo.pdf).
