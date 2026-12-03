@@ -1,0 +1,82 @@
+# Render Blueprint: crea los 3 microservicios, cada uno desde su propia rama.
+# Render → New → Blueprint → elegir este repositorio (rama main).
+# Las variables con "sync: false" las escribe el dueño de la cuenta en Render;
+# ningún secreto queda en el repositorio.
+
+envVarGroups:
+  - name: gestion-personal-comun
+    envVars:
+      # Render genera un valor aleatorio y lo comparten los 3 servicios
+      - key: JWT_SECRET
+        generateValue: true
+      - key: NODE_VERSION
+        value: "22"
+      - key: ZONA_HORARIA
+        value: America/Bogota
+
+services:
+  - type: web
+    name: abb-srv-gestion
+    runtime: node
+    plan: free
+    region: virginia
+    branch: srv-gestion
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /
+    envVars:
+      - fromGroup: gestion-personal-comun
+      # Supabase → Connect → Session pooler (puerto 5432)
+      - key: DATABASE_URL
+        sync: false
+
+  - type: web
+    name: abb-srv-reportes
+    runtime: node
+    plan: free
+    region: virginia
+    branch: srv-reportes
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /
+    envVars:
+      - fromGroup: gestion-personal-comun
+      - key: GESTION_URL
+        value: https://abb-srv-gestion.onrender.com
+      - key: GESTION_TIMEOUT_MS
+        value: "60000"
+      - key: GESTION_REINTENTOS
+        value: "2"
+
+  - type: web
+    name: abb-srv-autenticacion
+    runtime: node
+    plan: free
+    region: virginia
+    branch: srv-autenticacion
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /
+    # APP_REDIRECT_URL y las URL de callback se calculan solas con la URL pública del servicio
+    envVars:
+      - fromGroup: gestion-personal-comun
+      - key: JWT_EXPIRES_IN
+        value: 2h
+      - key: DATABASE_URL
+        sync: false
+      - key: EMAILJS_SERVICE_ID
+        sync: false
+      - key: EMAILJS_TEMPLATE_ID
+        sync: false
+      - key: EMAILJS_PUBLIC_KEY
+        sync: false
+      - key: EMAILJS_PRIVATE_KEY
+        sync: false
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: GOOGLE_CLIENT_SECRET
+        sync: false
+      - key: FACEBOOK_APP_ID
+        sync: false
+      - key: FACEBOOK_APP_SECRET
+        sync: false
