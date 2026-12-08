@@ -1,49 +1,49 @@
 const MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
 
 /** '1990-04-12' -> '12 abr 1990' */
-export function fechaLegible(iso) {
-  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || '');
-  if (!m) return '—';
-  return `${Number(m[3])} ${MESES[Number(m[2]) - 1]} ${m[1]}`;
+export function fechaLegible(fecha) {
+  if (!fecha) return '—';
+  const [anio, mes, dia] = fecha.split('-');
+  return `${Number(dia)} ${MESES[Number(mes) - 1]} ${anio}`;
 }
 
-/** Edad cumplida a hoy (igual que la calcula el backend) */
-export function calcularEdad(iso) {
-  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || '');
-  if (!m) return null;
+/** Edad cumplida a hoy a partir de 'AAAA-MM-DD' */
+export function calcularEdad(fecha) {
+  const [anio, mes, dia] = fecha.split('-').map(Number);
   const hoy = new Date();
-  let edad = hoy.getFullYear() - Number(m[1]);
-  const mes = hoy.getMonth() + 1;
-  if (mes < Number(m[2]) || (mes === Number(m[2]) && hoy.getDate() < Number(m[3]))) edad -= 1;
-  return edad >= 0 && edad < 150 ? edad : null;
+  let edad = hoy.getFullYear() - anio;
+  // Si este año todavía no ha cumplido, se resta uno
+  const mesHoy = hoy.getMonth() + 1;
+  if (mesHoy < mes || (mesHoy === mes && hoy.getDate() < dia)) edad = edad - 1;
+  return edad;
 }
 
-/** Mientras se escribe: 19900412 -> 1990-04-12 */
+/** Mientras se escribe la fecha: '19900412' -> '1990-04-12' */
 export function mascaraFecha(texto) {
-  const d = texto.replace(/\D/g, '').slice(0, 8);
-  if (d.length <= 4) return d;
-  if (d.length <= 6) return `${d.slice(0, 4)}-${d.slice(4)}`;
-  return `${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6)}`;
+  const numeros = texto.replace(/\D/g, '').slice(0, 8); // solo dígitos, máximo 8
+  if (numeros.length <= 4) return numeros;
+  if (numeros.length <= 6) return numeros.slice(0, 4) + '-' + numeros.slice(4);
+  return numeros.slice(0, 4) + '-' + numeros.slice(4, 6) + '-' + numeros.slice(6);
 }
 
 /** 'María José Peñaloza' -> 'MP' */
-export function iniciales(texto = '') {
-  const partes = texto.trim().split(/\s+/).filter(Boolean);
-  if (partes.length === 0) return '?';
-  const primera = partes[0][0];
-  const ultima = partes.length > 1 ? partes[partes.length - 1][0] : '';
+export function iniciales(nombre = '') {
+  const palabras = nombre.trim().split(' ').filter((p) => p !== '');
+  if (palabras.length === 0) return '?';
+  const primera = palabras[0][0];
+  const ultima = palabras.length > 1 ? palabras[palabras.length - 1][0] : '';
   return (primera + ultima).toUpperCase();
 }
 
-/** Saludo según la hora del día */
+/** Buenos días / Buenas tardes / Buenas noches según la hora */
 export function saludo() {
-  const h = new Date().getHours();
-  if (h < 12) return 'Buenos días';
-  if (h < 19) return 'Buenas tardes';
+  const hora = new Date().getHours();
+  if (hora < 12) return 'Buenos días';
+  if (hora < 19) return 'Buenas tardes';
   return 'Buenas noches';
 }
 
-/** Quita tildes para buscar sin importar acentos: 'Peñaloza' ~ 'penaloza' */
-export function normalizar(texto = '') {
+/** Quita las tildes y pasa a minúsculas, para buscar 'Peñaloza' escribiendo 'penaloza' */
+export function sinTildes(texto = '') {
   return texto.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 }

@@ -1,14 +1,14 @@
 import Constants from 'expo-constants';
 
-// Direcciones de los 3 microservicios. Se configuran en app.json -> expo.extra.api
-const api = Constants.expoConfig?.extra?.api ?? {};
+// Direcciones de los 3 microservicios. Se leen de app.json -> expo.extra.api
+const api = Constants.expoConfig.extra.api;
 
 export const config = {
   api: {
-    autenticacion: api.autenticacion ?? 'https://abb-srv-autenticacion.onrender.com',
-    gestion: api.gestion ?? 'https://abb-srv-gestion.onrender.com',
-    reportes: api.reportes ?? 'https://abb-srv-reportes.onrender.com',
+    autenticacion: api.autenticacion,
+    gestion: api.gestion,
+    reportes: api.reportes,
   },
-  // Render (plan gratis) tarda ~1 minuto en despertar un servicio dormido
+  // Render (plan gratis) tarda cerca de 1 minuto en despertar un servicio dormido
   tiempoMaximoMs: 75000,
 };

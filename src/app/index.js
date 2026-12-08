@@ -1,18 +1,10 @@
-import { ActivityIndicator, View } from 'react-native';
 import { Redirect } from 'expo-router';
 import { useSesion } from '../contexto/Sesion';
-import { colores } from '../tema';
+import { Cargando } from '../componentes/Cargando';
 
-/** Punto de entrada: manda a la app o a la bienvenida según haya sesión. */
+/** Ruta "/": manda a la lista de personas si hay sesión, o a la bienvenida si no. */
 export default function Inicio() {
   const { cargando, token } = useSesion();
-
-  if (cargando) {
-    return (
-      <View style={{ flex: 1, backgroundColor: colores.fondo, alignItems: 'center', justifyContent: 'center' }}>
-        <ActivityIndicator color={colores.carbon} />
-      </View>
-    );
-  }
+  if (cargando) return <Cargando />;
   return <Redirect href={token ? '/personas' : '/bienvenida'} />;
 }

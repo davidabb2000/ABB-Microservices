@@ -1,0 +1,742 @@
+==========================================================================================
+  EXPLICACIÓN DEL CÓDIGO DE LA APP MÓVIL - GESTIÓN DE PERSONAL
+  React Native + Expo SDK 58 + Expo Router  ·  JavaScript  ·  rama app-movil
+==========================================================================================
+
+El archivo va en orden: primero cómo se ejecuta y las ideas que se repiten en todo el
+código, luego cómo arranca la app y después cada archivo, desde los más básicos (los que
+no dependen de nadie) hasta las pantallas (que usan todo lo anterior). Al final están los
+flujos completos (qué pasa paso a paso) y preguntas que te puede hacer el profesor.
+
+CONTENIDO
+  1. Cómo se ejecuta
+  2. Mapa de carpetas
+  3. Ideas que se repiten en todo el código
+  4. Cómo arranca la app
+  5. Configuración: package.json, app.json, src/config.js
+  6. Tema: src/tema/index.js
+  7. Utilidades: src/utils
+  8. Comunicación con el backend: src/api
+  9. Datos compartidos: src/contexto
+ 10. Componentes: src/componentes
+ 11. Pantallas y rutas: src/app
+ 12. Flujos completos
+ 13. Preguntas que te pueden hacer
+
+
+==========================================================================================
+ 1. CÓMO SE EJECUTA
+==========================================================================================
+
+Todo se corre en PowerShell dentro de la carpeta frontend:
+
+  npm install          Descarga las librerías de package.json a la carpeta node_modules.
+                       Solo la primera vez (o si cambian las librerías).
+
+  npx expo start       Inicia el servidor de Expo (Metro) en el puerto 8081 y muestra un
+                       código QR. Lo escaneas con la cámara del iPhone y se abre en Expo Go.
+                       El iPhone y el PC deben estar en la misma red Wi-Fi.
+
+  npm run tunnel       Igual, pero por internet (cuando el iPhone no alcanza al PC en la red).
+
+  En la terminal de Expo:  r = recargar la app,  Ctrl + C = detener el servidor.
+
+Importante: Google y Facebook devuelven al usuario a la dirección de APP_REDIRECT_URL
+(Render). En Expo Go esa dirección tiene la IP del PC, por ejemplo
+exp://10.1.95.54:8081/--/auth. La pantalla Perfil de la app muestra la correcta.
+
+
+==========================================================================================
+ 2. MAPA DE CARPETAS
+==========================================================================================
+
+frontend/
+  package.json         librerías y comandos
+  app.json             nombre, ícono y configuración de Expo
+  assets/              imágenes (ícono, pantalla de carga)
+  src/
+    config.js          direcciones de los 3 microservicios
+    tema/index.js      colores, fuentes y estilos de texto
+    utils/             funciones pequeñas de ayuda (sin pantallas)
+    api/               llamadas HTTP al backend
+    contexto/          datos compartidos por toda la app (sesión y avisos)
+    componentes/       piezas visuales reutilizables (botones, campos, tarjetas...)
+    app/               las pantallas. Cada archivo es una ruta (Expo Router)
+
+Regla de oro: una pantalla NUNCA hace fetch directamente. Siempre llama a una función de
+src/api, que agrega el token y convierte los errores. Así toda la comunicación con el
+backend está en un solo lugar.
+
+  Pantalla (src/app)  ->  Componentes  ->  Contextos  ->  API (src/api)  ->  Render
+
+
+==========================================================================================
+ 3. IDEAS QUE SE REPITEN EN TODO EL CÓDIGO
+==========================================================================================
+
+COMPONENTE
+  Una función que devuelve lo que se dibuja (JSX). Su nombre empieza con mayúscula.
+    function Saludo() { return <Text>Hola</Text>; }
+  Se usa como una etiqueta: <Saludo />
+
+PROPS
+  Los datos que recibe un componente, como los atributos de HTML.
+    <Boton titulo="Entrar" onPress={entrar} />
+  Dentro de Boton se leen así:  function Boton({ titulo, onPress }) { ... }
+
+JSX
+  Parece HTML pero es JavaScript. Lo que va entre { } es código:
+    <Texto>{persona.nombre}</Texto>
+  Para mostrar algo solo si se cumple una condición:
+    {error ? <Texto>{error}</Texto> : null}      (si hay error lo muestra, si no, nada)
+  Para repetir algo por cada elemento de una lista se usa map:
+    {lista.map((p) => <Texto key={p.id}>{p.nombre}</Texto>)}
+  key es obligatorio en listas: un valor único para que React sepa cuál es cuál.
+
+useState  (estado)
+  Guarda un dato que puede cambiar. Cuando cambia, la pantalla se vuelve a dibujar.
+    const [correo, setCorreo] = useState('');   // valor inicial ''
+    setCorreo('hola@x.com');                    // cambia el valor y redibuja
+
+useEffect  (efecto)
+  Ejecuta código DESPUÉS de dibujar. El arreglo del final dice cuándo:
+    useEffect(() => { ... }, []);          una sola vez, al aparecer la pantalla
+    useEffect(() => { ... }, [segundos]);  cada vez que cambia "segundos"
+  Si devuelve una función, esa función "limpia" (por ejemplo, cancela un temporizador).
+
+useFocusEffect + useCallback  (de Expo Router)
+  Como useEffect, pero se ejecuta CADA VEZ que la pantalla vuelve a estar visible.
+  Por eso la lista de personas se recarga sola al volver de crear una persona.
+  Siempre se escribe así (Expo Router exige envolver la función en useCallback):
+    useFocusEffect(useCallback(() => { cargar(); }, []));
+
+async / await / try / catch
+  Las llamadas al backend tardan. "await" espera la respuesta. Si el backend responde un
+  error, se salta al catch:
+    try {
+      const datos = await personas.listar();   // espera la respuesta
+      setLista(datos);
+    } catch (e) {
+      avisar('error', e.message);              // muestra el mensaje del backend
+    }
+
+StyleSheet.create
+  Los estilos van al final de cada archivo, como CSS pero en objetos de JavaScript:
+  flexDirection, gap, padding, borderRadius... Igual que Flexbox en CSS.
+
+Expo Router (rutas por archivos)
+  Cada archivo dentro de src/app es una pantalla y su ruta sale del nombre:
+    src/app/(auth)/login.js        ->  /login
+    src/app/(app)/personas/[id].js ->  /personas/5   ([id] es un parámetro)
+  Las carpetas entre paréntesis (auth) y (app) agrupan pantallas pero NO aparecen en la ruta.
+  _layout.js envuelve a todas las pantallas de su carpeta (decide si se muestran o no).
+  Para moverse entre pantallas:
+    router.push('/login')       abre una pantalla encima (se puede volver)
+    router.replace('/login')    cambia la pantalla actual (no se puede volver)
+    router.back()               vuelve a la anterior
+    <Redirect href="/login" />  redirige apenas se dibuja
+
+Contexto (createContext / useContext)
+  Una "caja" que envuelve toda la app con datos que cualquier pantalla puede leer sin
+  pasarlos por props. Aquí hay dos: la sesión (token y cuenta) y los avisos.
+
+Animaciones (react-native-reanimated)
+  Solo se usan animaciones de una línea, con la prop entering:
+    <Animated.View entering={FadeInDown}>  ...aparece bajando suavemente
+  FadeInDown.delay(100) hace que empiece 100 ms después.
+
+
+==========================================================================================
+ 4. CÓMO ARRANCA LA APP (en orden)
+==========================================================================================
+
+ 1. package.json dice  "main": "expo-router/entry".  Expo Router busca la carpeta src/app.
+ 2. Se dibuja src/app/_layout.js (layout raíz):
+      - carga la fuente Sora,
+      - envuelve todo con ProveedorAviso y ProveedorSesion,
+      - muestra un Stack (pila de pantallas).
+ 3. ProveedorSesion (src/contexto/Sesion.js) busca un token guardado en el Keychain.
+    Mientras busca, "cargando" es true.
+ 4. Se abre la ruta "/" = src/app/index.js:
+      - si hay token  -> va a /personas  (zona privada, carpeta (app))
+      - si no hay     -> va a /bienvenida (zona pública, carpeta (auth))
+ 5. Los layouts de cada zona vuelven a revisar la sesión:
+      - (auth)/_layout.js: si YA hay sesión, manda a /personas.
+      - (app)/_layout.js:  si NO hay sesión, manda a /bienvenida.
+    Así, al iniciar o cerrar sesión, la app cambia de zona sola.
+
+
+==========================================================================================
+ 5. CONFIGURACIÓN
+==========================================================================================
+
+------------------------------------------------------------------------------------------
+ package.json
+------------------------------------------------------------------------------------------
+Lista de librerías y comandos.
+  "main": "expo-router/entry"      punto de entrada (ver sección 4)
+  Librerías principales:
+    expo, react, react-native          la base
+    expo-router                        navegación por archivos
+    react-native-reanimated            animaciones
+    expo-secure-store                  guardar el token cifrado en el iPhone
+    expo-web-browser, expo-linking     inicio con Google/Facebook y deep link
+    expo-file-system, expo-sharing     descargar, abrir y compartir el PDF
+    @expo-google-fonts/sora            la fuente Sora
+    @expo/vector-icons                 los íconos (Ionicons)
+    react-native-safe-area-context     márgenes del notch del iPhone
+  "scripts": start, tunnel, ios, android, web  (se corren con npm run ...)
+
+------------------------------------------------------------------------------------------
+ app.json
+------------------------------------------------------------------------------------------
+Configuración de Expo.
+  name / slug          "Gestión de Personal" / gestion-personal
+  scheme               "gestionpersonal": esquema del deep link en la app instalada
+  ios.bundleIdentifier co.sena.gestionpersonal
+  plugins              activan librerías que necesitan configuración nativa
+  extra.api            las 3 direcciones de Render (las lee src/config.js)
+
+------------------------------------------------------------------------------------------
+ src/config.js
+------------------------------------------------------------------------------------------
+  config.api             { autenticacion, gestion, reportes } leídas de app.json
+                         con Constants.expoConfig.extra.api
+  config.tiempoMaximoMs  75000 (75 s): tiempo máximo de espera de una petición, porque
+                         Render gratis tarda cerca de un minuto en despertar.
+
+
+==========================================================================================
+ 6. TEMA: src/tema/index.js
+==========================================================================================
+
+Todos los colores y estilos de texto. Si cambias un valor aquí, cambia en toda la app.
+  colores     carbon #282828 (texto y botones), blanco (tarjetas), fondo #F7F7F7,
+              oliva #CBD77D (acento), avellana #E6CA9A (acento cálido), más variantes
+              suaves y oscuras, error y éxito.
+  fuentes     los nombres de los 4 pesos de Sora que se cargan en _layout.js.
+  tipografia  estilos de texto: gigante, numero, titulo, subtitulo, cuerpo, fuerte,
+              pequeno, boton. Se usan con <Texto variante="titulo">.
+
+
+==========================================================================================
+ 7. UTILIDADES: src/utils
+==========================================================================================
+Funciones pequeñas, sin pantallas. Se usan en varios lugares.
+
+------------------------------------------------------------------------------------------
+ almacen.js  - guardar datos en el Keychain del iPhone (cifrado)
+------------------------------------------------------------------------------------------
+  guardar(clave, valor)   SecureStore.setItemAsync
+  leer(clave)             SecureStore.getItemAsync (devuelve null si no hay nada)
+  borrar(clave)           SecureStore.deleteItemAsync
+  Cada una tiene try/catch para que la app no se caiga si el almacenamiento falla.
+
+------------------------------------------------------------------------------------------
+ formatos.js  - fechas y textos
+------------------------------------------------------------------------------------------
+  fechaLegible('1990-04-12')   -> '12 abr 1990'
+  calcularEdad('1990-04-12')   -> edad cumplida hoy. Resta el año y, si este año todavía
+                                  no ha cumplido, resta uno más.
+  mascaraFecha('19900412')     -> '1990-04-12'. Deja solo números y pone los guiones
+                                  mientras escribes.
+  iniciales('María Peñaloza')  -> 'MP' (para el Avatar)
+  saludo()                     -> 'Buenos días' / 'Buenas tardes' / 'Buenas noches'
+  sinTildes('Peñaloza')        -> 'penaloza'. Para buscar sin importar tildes:
+                                  normalize('NFD') separa la letra de su tilde y el
+                                  replace borra las tildes.
+
+------------------------------------------------------------------------------------------
+ validaciones.js  - las mismas reglas del backend
+------------------------------------------------------------------------------------------
+Sirven para mostrar el error ANTES de enviar. Cada función devuelve el mensaje de error,
+o null si el valor está bien. (El backend vuelve a validar todo.)
+  reglasPassword               lista de 4 reglas { texto, cumple(p) }: 8 caracteres,
+                               una mayúscula, una minúscula, un número
+  validarCorreo(correo)        obligatorio y con formato de correo (expresión regular)
+  validarPassword(password)    devuelve la primera regla que no se cumple
+  validarTexto(valor, nombreCampo, maximo)   obligatorio y con largo máximo
+  validarFecha(fecha)          formato AAAA-MM-DD, que exista (no 31 de febrero),
+                               después de 1900 y no en el futuro
+  validarTelefono(numero)      de 7 a 15 dígitos, puede empezar con +
+  validarUrl(url)              debe empezar con http:// o https://
+
+------------------------------------------------------------------------------------------
+ iconos.js  - qué ícono mostrar
+------------------------------------------------------------------------------------------
+  iconoRed(nombre)    según el nombre de la red: 'logo-facebook', 'logo-instagram'...
+                      o 'globe-outline' si no la reconoce
+  TIPOS_TELEFONO      ['Celular', 'Fijo', 'Trabajo', 'Otro']
+  iconoTelefono       el ícono de cada tipo de teléfono
+
+------------------------------------------------------------------------------------------
+ navegacion.js
+------------------------------------------------------------------------------------------
+  volver()   vuelve a la pantalla anterior; si no hay anterior, va a /personas.
+
+------------------------------------------------------------------------------------------
+ oauth.js  - inicio de sesión con Google o Facebook
+------------------------------------------------------------------------------------------
+  urlRetornoApp()
+      Linking.createURL('auth'): la dirección del deep link de la app.
+      En Expo Go: exp://IP:8081/--/auth. Debe ser igual a APP_REDIRECT_URL en Render.
+
+  iniciarConProveedor(proveedor)       ('google' o 'facebook')
+      1. WebBrowser.openAuthSessionAsync abre el navegador seguro del iPhone en
+         /api/auth/google. El segundo parámetro es la dirección de retorno: cuando el
+         backend redirige ahí, el navegador se cierra solo.
+      2. Si el usuario cerró la ventana, devuelve null.
+      3. Linking.parse lee los parámetros de la dirección de retorno (?codigo=... o
+         ?error=...). Si hay error, lanza ErrorApi con el mensaje.
+      4. Cambia el código (de un solo uso) por { token, cuenta } con canjearCodigoOAuth.
+         El token nunca viaja en la URL.
+
+
+==========================================================================================
+ 8. COMUNICACIÓN CON EL BACKEND: src/api
+==========================================================================================
+
+------------------------------------------------------------------------------------------
+ cliente.js  - el cliente HTTP de toda la app  (EL MÁS IMPORTANTE)
+------------------------------------------------------------------------------------------
+  class ErrorApi
+      Error con el formato del backend: { "error": "...", "detalles": [{ campo, mensaje }] }
+        e.message        el mensaje para mostrar
+        e.estado         el código HTTP (400, 401, 403, 404, 409...). 0 = sin conexión
+        e.porCampo       { correo: 'mensaje' } para poner el error debajo de cada campo
+        e.tieneDetalles  true si el backend dijo qué campos están mal
+
+  tokenActual            variable con el token de la sesión (null si no hay)
+  establecerToken(t)     la llama Sesion.js al iniciar o cerrar sesión
+  alSesionExpirada(f)    Sesion.js registra aquí qué hacer si el token vence
+
+  peticion(servicio, ruta, { metodo, cuerpo })
+      La función que usan todas las llamadas:
+      1. Arma los encabezados: Content-Type JSON y, si hay sesión,
+         Authorization: Bearer <token>.
+      2. Crea un AbortController que cancela la petición a los 75 segundos.
+      3. Hace el fetch a config.api[servicio] + ruta.
+         Si no hay internet, lanza ErrorApi('No hay conexión...').
+      4. Lee el JSON de la respuesta.
+      5. Si la respuesta no es OK (código 400 o más):
+           - si es 401 y había sesión, llama a alExpirarSesion (cierra la sesión),
+           - lanza ErrorApi con el mensaje del backend.
+      6. Si todo salió bien, devuelve los datos.
+
+  estadoServicio(servicio)
+      Hace GET / a un microservicio y devuelve { activo, ms }: si respondió y cuánto tardó.
+      La usa la pantalla Perfil.
+
+------------------------------------------------------------------------------------------
+ autenticacion.js  - microservicio srv-autenticacion
+------------------------------------------------------------------------------------------
+  registrar(correo, password, nombre)   POST /api/auth/registro
+  verificar(correo, codigo)             POST /api/auth/verificar
+  reenviarCodigo(correo)                POST /api/auth/reenviar-verificacion
+  iniciarSesion(correo, password)       POST /api/auth/login -> { token, cuenta }
+  canjearCodigoOAuth(codigo)            POST /api/auth/oauth/token -> { token, cuenta }
+  obtenerPerfil()                       GET  /api/auth/perfil
+  urlOAuth(proveedor)                   la dirección .../api/auth/google o /facebook
+
+------------------------------------------------------------------------------------------
+ gestion.js  - microservicio srv-gestion (todas llevan token)
+------------------------------------------------------------------------------------------
+Agrupadas en 4 objetos. Ejemplo de uso: await personas.crear({ nombre, ... })
+  personas         listar, listarCompletas (con teléfonos y perfiles), obtener(id),
+                   crear(datos), actualizar(id, datos), eliminar(id)
+  telefonos        crear, actualizar(id, datos), eliminar(id)
+  redesSociales    listar, crear, actualizar(id, datos), eliminar(id)
+  perfilesSociales crear, actualizar(redSocialId, usuarioId, datos),
+                   eliminar(redSocialId, usuarioId)
+                   Llevan DOS ids porque la tabla tiene llave compuesta (red + persona).
+
+------------------------------------------------------------------------------------------
+ reportes.js  - microservicio srv-reportes
+------------------------------------------------------------------------------------------
+  descargarReporte(token)
+      File.downloadFileAsync descarga GET /api/reportes/personas a la memoria temporal
+      del iPhone (Paths.cache) con el token en el encabezado. idempotent: true reemplaza
+      el archivo anterior. Devuelve el archivo.
+  abrirReporte(archivo)
+      archivo.preview() lo abre con Quick Look (el visor de PDF del iPhone).
+      Si no puede, abre el menú de compartir.
+  compartirReporte(archivo)
+      Sharing.shareAsync: guardar en Archivos, AirDrop, WhatsApp, correo...
+
+
+==========================================================================================
+ 9. DATOS COMPARTIDOS: src/contexto
+==========================================================================================
+
+------------------------------------------------------------------------------------------
+ Aviso.js  - avisos que bajan desde arriba ("toast")
+------------------------------------------------------------------------------------------
+  ProveedorAviso     envuelve la app. Guarda el aviso actual en un estado y lo dibuja
+                     encima de todo, debajo del notch (useSafeAreaInsets).
+  avisar(tipo, texto)
+                     tipo: 'exito', 'error' o 'info'. Muestra el aviso y a los 3,5 s lo
+                     quita con un setTimeout. Un aviso nuevo reemplaza al anterior.
+                     Está dentro de useCallback para que sea siempre la misma función
+                     (algunas pantallas la ponen en el arreglo de un useEffect).
+  useAviso()         lo que usan las pantallas:  const avisar = useAviso();
+
+------------------------------------------------------------------------------------------
+ Sesion.js  - la sesión del usuario
+------------------------------------------------------------------------------------------
+  Estados: cargando (true al abrir la app), token (el JWT) y cuenta (nombre, correo...).
+
+  abrirSesion(respuesta)   recibe { token, cuenta } del login o de Google/Facebook:
+                           1. se lo pasa al cliente HTTP (establecerToken),
+                           2. lo guarda en el Keychain (guardar),
+                           3. lo pone en el estado -> los layouts mandan a /personas.
+  cerrarSesion()           borra todo lo anterior -> los layouts mandan a /bienvenida.
+
+  useEffect de arranque    al abrir la app lee el token guardado. Si existe, restaura
+                           la sesión. Al final pone cargando en false.
+  useEffect de 401         registra en el cliente HTTP: "si el backend dice 401, cierra la
+                           sesión y avisa 'Tu sesión expiró'". Así, si el token (que dura
+                           2 horas) venció, la app vuelve sola a la bienvenida.
+  useSesion()              lo que usan las pantallas:
+                           const { token, cuenta, abrirSesion, cerrarSesion } = useSesion();
+
+
+==========================================================================================
+ 10. COMPONENTES: src/componentes
+==========================================================================================
+Piezas visuales reutilizables. Cada una recibe props y devuelve JSX.
+
+  Texto.js          <Texto variante="titulo" color="..." centro>
+                    Un <Text> con la fuente Sora y el estilo tipografia[variante].
+                    "...otras" pasa cualquier otra prop al <Text> (ej. numberOfLines).
+
+  Boton.js          <Boton titulo="Entrar" onPress={...} variante="oscuro" icono="..."
+                           flecha cargando={...} />
+                    Botón píldora. VARIANTES define fondo y color de texto de oscuro,
+                    verde, claro y peligro. Con cargando muestra un ActivityIndicator y
+                    no se puede tocar. style={({ pressed }) => ...} lo hace más
+                    transparente mientras se presiona.
+
+  BotonCircular.js  <BotonCircular icono="add" oscuro | verde tamano={44} />
+                    Botón redondo con ícono (el +, volver, editar, cerrar).
+
+  Tarjeta.js        <Tarjeta tono="blanca|oscura|verde|avellana" onPress={...}>
+                    Caja con esquinas de radio 24. Si tiene onPress se puede tocar.
+
+  Avatar.js         <Avatar nombre="..." tamano={48} oscuro />
+                    Círculo con las iniciales (usa iniciales() de formatos.js).
+
+  Chip.js           <Chip texto="Bogotá" activo onPress={...} icono="..." />
+                    Píldora seleccionable. Activa = negra con letra blanca.
+
+  Campo.js          <Campo etiqueta="Correo" icono="mail-outline" value={...}
+                           onChangeText={...} error={...} ayuda="..." secreto />
+                    Campo de texto. Estados: enfocado (borde negro) y oculto (para el
+                    ojo de la contraseña). El borde es rojo si hay error. "...otras"
+                    pasa el resto de props (value, placeholder, keyboardType...) al
+                    TextInput.
+
+  CampoCodigo.js    <CampoCodigo valor={codigo} onCambiar={...} error />
+                    Seis casillas para el código del correo. Hay UN TextInput invisible
+                    encima de las casillas que recibe lo que escribes; las casillas solo
+                    muestran cada dígito. textContentType="oneTimeCode" hace que iOS
+                    sugiera el código encima del teclado.
+
+  HojaInferior.js   <HojaInferior visible onCerrar titulo subtitulo> ... </HojaInferior>
+                    Ventana que aparece desde abajo, usando el Modal de React Native
+                    con fondo oscuro. Se cierra con la X o tocando el fondo.
+                    KeyboardAvoidingView la sube cuando aparece el teclado.
+
+  HojaTelefono.js   Formulario de teléfono dentro de una HojaInferior.
+                      useEffect: cada vez que se abre, llena los campos (o los limpia).
+                      guardar(): valida, llama a telefonos.crear o actualizar, avisa y
+                                 llama a onListo (la pantalla recarga).
+                      eliminar(): pregunta con Alert.alert (la alerta nativa de iOS) y
+                                  si confirma, llama a telefonos.eliminar.
+                    El interruptor "Teléfono activo" es el Switch de iOS.
+
+  HojaPerfil.js     Formulario de perfil social dentro de una HojaInferior.
+                      useEffect: si es nuevo, carga el catálogo de redes.
+                      disponibles: solo las redes donde la persona aún no tiene perfil.
+                      guardar(): exige elegir red y URL válida, crea o actualiza.
+                      eliminar(): Alert de confirmación y perfilesSociales.eliminar.
+                    Al editar también tiene "Abrir" (Linking.openURL abre el perfil).
+
+  AccesoProveedores.js   Los botones Google y Facebook del login y del registro.
+                      entrar(proveedor): llama a iniciarConProveedor; si devuelve
+                      { token, cuenta } abre la sesión; si devuelve null (cancelado)
+                      avisa; si falla muestra el error.
+
+  Pantalla.js       <Pantalla conBarra refrescar={<RefreshControl ... />}>
+                    Contenedor de cada pantalla: fondo gris, ScrollView y márgenes del
+                    notch (useSafeAreaInsets). conBarra deja 110 de espacio abajo para la
+                    barra flotante. refrescar permite "deslizar hacia abajo y recargar".
+
+  Encabezado.js     <Encabezado titulo="Detalle" derecha={...} />
+                    Botón volver (llama a volver()), título centrado y un botón opcional.
+
+  BarraInferior.js  La barra de pestañas flotante (píldora negra).
+                    PESTANAS: ruta e ícono de cada pestaña. usePathname() da la ruta
+                    actual; la pestaña cuya ruta coincide queda con el círculo blanco.
+                    Al tocar, router.navigate(ruta). Si la ruta empieza con /personas/
+                    (detalle o formulario) devuelve null: la barra se esconde.
+
+  EstadoVacio.js    <EstadoVacio icono titulo mensaje accion onAccion />
+                    Mensaje cuando no hay datos o algo falló, con un botón opcional
+                    (por ejemplo "Reintentar").
+
+  Cargando.js       Indicador de carga con la nota de que Render puede tardar hasta un
+                    minuto en despertar.
+
+
+==========================================================================================
+ 11. PANTALLAS Y RUTAS: src/app
+==========================================================================================
+En el orden en que normalmente las recorre un usuario.
+
+------------------------------------------------------------------------------------------
+ _layout.js  (layout raíz, lo primero que se dibuja)
+------------------------------------------------------------------------------------------
+  SplashScreen.preventAutoHideAsync()   deja la pantalla de carga hasta tener la fuente.
+  useFonts({...})                       carga Sora. Devuelve true cuando está lista.
+  useEffect                             cuando la fuente está lista, oculta el splash.
+  return                                ProveedorAviso > ProveedorSesion > Stack.
+                                        headerShown: false porque cada pantalla dibuja
+                                        su propio encabezado.
+
+------------------------------------------------------------------------------------------
+ index.js  (ruta "/")
+------------------------------------------------------------------------------------------
+  Mientras carga la sesión muestra <Cargando />. Después redirige a /personas si hay
+  token o a /bienvenida si no.
+
+------------------------------------------------------------------------------------------
+ (auth)/_layout.js  (zona pública)
+------------------------------------------------------------------------------------------
+  Si ya hay token redirige a /personas. Si no, muestra un Stack con bienvenida, login,
+  registro y verificar.
+
+------------------------------------------------------------------------------------------
+ (auth)/bienvenida.js  (ruta "/bienvenida")
+------------------------------------------------------------------------------------------
+  Portada: logo, titular, tres tarjetas de ejemplo y los botones "Crear cuenta"
+  (router.push('/registro')) y "Ya tengo cuenta" (router.push('/login')).
+  Los bloques aparecen con entering={FadeInDown.delay(...)}.
+
+------------------------------------------------------------------------------------------
+ (auth)/login.js  (ruta "/login")
+------------------------------------------------------------------------------------------
+  Estados: correo, password, errores, enviando.
+  useLocalSearchParams: si viene ?correo=... (después de verificar), lo pone en el campo.
+  entrar():
+    1. Valida el correo y que haya contraseña. Si hay errores, los muestra y para.
+    2. iniciarSesion(correo, password) -> abrirSesion(respuesta) -> la app pasa sola a
+       /personas.
+    3. Si falla, según el código:
+         403 = la cuenta no ha verificado el correo -> va a /verificar
+         401 = correo o contraseña incorrectos       -> error debajo de la contraseña
+         con detalles                                -> error debajo de cada campo
+         otro                                        -> aviso rojo
+  Abajo: los botones de Google/Facebook (AccesoProveedores) y el enlace a registro.
+
+------------------------------------------------------------------------------------------
+ (auth)/registro.js  (ruta "/registro")
+------------------------------------------------------------------------------------------
+  Estados: nombre, correo, password, errores, enviando.
+  Lista de requisitos: recorre reglasPassword y pinta en verde las que se cumplen
+  mientras escribes.
+  crearCuenta():
+    1. Valida los 3 campos.
+    2. registrar(...). El backend crea la cuenta y envía el código por EmailJS.
+       Avisa si el correo se envió (respuesta.correoEnviado) o no.
+    3. router.replace a /verificar llevando el correo en la dirección.
+    Si falla: 409 = ya existe una cuenta con ese correo.
+
+------------------------------------------------------------------------------------------
+ (auth)/verificar.js  (ruta "/verificar?correo=...")
+------------------------------------------------------------------------------------------
+  Estados: codigo, error, enviando, segundos.
+  useEffect (cuenta regresiva): cada segundo resta 1 a "segundos" hasta 0. Mientras sea
+    mayor que 0 no se puede pedir otro código.
+  cambiarCodigo(valor): guarda el código y, al llegar a 6 dígitos, llama a confirmar.
+  confirmar(valor): verificar(correo, codigo). Si sale bien, va a /login con el correo
+    ya escrito. Si falla, muestra el mensaje del backend (código incorrecto, vencido,
+    sin intentos) y borra las casillas.
+  reenviar(): pide otro código y reinicia la cuenta regresiva a 60.
+
+------------------------------------------------------------------------------------------
+ auth.js  (ruta "/auth?codigo=...")
+------------------------------------------------------------------------------------------
+  Destino del deep link de Google/Facebook. Normalmente el botón recibe el código
+  directamente (oauth.js), pero si el iPhone abre la app con el enlace, esta pantalla
+  canjea el código y abre la sesión. Si hay error, lo muestra con un botón "Volver".
+
+------------------------------------------------------------------------------------------
+ (app)/_layout.js  (zona privada)
+------------------------------------------------------------------------------------------
+  Mientras carga la sesión muestra <Cargando /> (así ninguna petición sale sin token).
+  Sin token redirige a /bienvenida.
+  Con token muestra Tabs (pestañas) con nuestra barra: tabBar={() => <BarraInferior />}.
+  Las 4 pestañas se declaran con <Tabs.Screen name="..." />: personas, redes, reporte y
+  perfil. (En Expo SDK 58, si no se declaran, no se muestran.)
+
+------------------------------------------------------------------------------------------
+ (app)/personas/_layout.js
+------------------------------------------------------------------------------------------
+  Un Stack para la pestaña Personas: lista -> detalle -> formulario (se puede volver).
+
+------------------------------------------------------------------------------------------
+ (app)/personas/index.js  (ruta "/personas")
+------------------------------------------------------------------------------------------
+  Estados: lista (null = cargando), error, refrescando, busqueda, ciudad.
+  cargar(): personas.listarCompletas() trae las personas con sus teléfonos y perfiles.
+  useFocusEffect: llama a cargar cada vez que entras a la pantalla.
+  refrescar(): para "deslizar hacia abajo y recargar".
+  Cálculos (se hacen en cada dibujo):
+    ciudades       recorre la lista y junta las ciudades sin repetir: ['Todas', ...]
+    filtradas      filter: la ciudad coincide y el texto buscado está en nombre o
+                   ciudad (comparando sinTildes)
+    edadPromedio   suma de edades / cantidad de personas
+  cabecera: saludo, botón +, resumen (personas activas y edad promedio), buscador y
+            chips de ciudad.
+  vacio: qué mostrar si no hay filas (error, sin personas o sin resultados).
+  FlatList: lista eficiente (solo dibuja las filas que se ven). Cada fila es FilaPersona.
+  FilaPersona({ persona, indice }): tarjeta con avatar, nombre, ciudad, cantidad de
+            teléfonos y perfiles, y la edad. Al tocarla: router.push('/personas/' + id).
+            Aparece con FadeInDown.delay(indice * 50) (una tras otra).
+
+------------------------------------------------------------------------------------------
+ (app)/personas/[id].js  (ruta "/personas/5")
+------------------------------------------------------------------------------------------
+  useLocalSearchParams() da el id de la ruta.
+  Estados: persona, error, refrescando, hojaTelefono, hojaPerfil.
+    hojaTelefono = { visible, telefono }: telefono es el que se edita o null si es nuevo.
+  cargar(): personas.obtener(id). Se llama con useFocusEffect.
+  cambiarActivo(telefono, activo): el Switch de cada teléfono; actualiza y recarga.
+  eliminarPersona(): Alert de confirmación y personas.eliminar (borrado lógico: deja de
+    aparecer pero sigue en la base de datos). Luego vuelve a la lista.
+  alTerminarHoja(): cuando una hoja guardó o eliminó algo, cierra las hojas y recarga.
+  cerrarHojas(): pone visible en false. "...hojaTelefono" copia el resto del objeto para
+    que el título de la hoja no cambie mientras se desvanece.
+  Dibuja: datos principales, sección Teléfonos (+ para agregar, tocar para editar),
+    sección Perfiles sociales y "Eliminar persona". Abajo, HojaTelefono y HojaPerfil.
+  El botón de editar (arriba a la derecha) abre /personas/formulario?id=5.
+
+------------------------------------------------------------------------------------------
+ (app)/personas/formulario.js  (rutas "/personas/formulario" y "...?id=5")
+------------------------------------------------------------------------------------------
+  esEdicion = true si viene un id.
+  Estados: nombre, apellido, fecha, ciudad, errores, cargando, guardando.
+  useEffect: si es edición, trae la persona y llena los campos.
+  guardar():
+    1. Valida los 4 campos.
+    2. Edición: personas.actualizar -> volver().
+       Nueva: personas.crear -> router.replace('/personas/' + nueva.id) (abre su detalle).
+  Vista previa: tarjeta oscura con el nombre y la edad, que cambia mientras escribes.
+  El campo de fecha usa mascaraFecha para poner los guiones solos.
+
+------------------------------------------------------------------------------------------
+ (app)/redes.js  (ruta "/redes")
+------------------------------------------------------------------------------------------
+  Redes(): la lista del catálogo.
+    cargar(): redesSociales.listar() con useFocusEffect.
+    eliminar(red): Alert de confirmación. Si alguna persona tiene perfil en esa red, el
+                   backend responde 409 y se muestra su mensaje.
+    Cada red es una Tarjeta; al tocarla abre HojaRed para editarla. El + abre una nueva.
+  HojaRed({ visible, red, ... }): formulario con nombre y sitio web.
+    guardar(): valida, crea o actualiza. 409 = ya existe una red con ese nombre.
+
+------------------------------------------------------------------------------------------
+ (app)/reporte.js  (ruta "/reporte")
+------------------------------------------------------------------------------------------
+  Estados: total (personas activas), generando, archivo (el PDF descargado).
+  useFocusEffect: personas.listar() para mostrar cuántas personas hay.
+  generar(): descargarReporte(token) -> guarda el archivo -> abrirReporte (Quick Look).
+  Después aparecen los botones Abrir y Compartir.
+  CONTENIDO: la lista de lo que trae el PDF.
+
+------------------------------------------------------------------------------------------
+ (app)/perfil.js  (ruta "/perfil")
+------------------------------------------------------------------------------------------
+  Estados: perfil (datos de la cuenta) y estados (respuesta de cada microservicio).
+  revisarServicios(): llama a estadoServicio de los 3 a la vez; cada uno actualiza su
+    punto (verde con los milisegundos, o rojo "Sin respuesta") cuando responde.
+  useFocusEffect: trae el perfil actualizado (obtenerPerfil) y revisa los servicios.
+  Muestra el deep link (urlRetornoApp) que debe estar en APP_REDIRECT_URL de Render.
+  salir(): Alert de confirmación y cerrarSesion() -> la app vuelve a la bienvenida.
+
+
+==========================================================================================
+ 12. FLUJOS COMPLETOS
+==========================================================================================
+
+REGISTRO Y VERIFICACIÓN
+  1. registro.js -> crearCuenta() valida y llama a registrar().
+  2. srv-autenticacion crea la cuenta y envía el código de 6 dígitos con EmailJS.
+  3. verificar.js -> al escribir el sexto dígito, confirmar() llama a verificar().
+  4. Si el código es correcto, va a login.js con el correo escrito; el usuario pone su
+     contraseña y entra.
+
+INICIO DE SESIÓN CON CORREO
+  1. login.js -> entrar() -> iniciarSesion() -> el backend responde { token, cuenta }.
+  2. abrirSesion() guarda el token en el Keychain y lo pone en el estado.
+  3. (auth)/_layout.js ve que hay token y redirige a /personas.
+
+INICIO CON GOOGLE O FACEBOOK
+  1. AccesoProveedores -> entrar('google') -> iniciarConProveedor('google').
+  2. openAuthSessionAsync abre /api/auth/google; el backend redirige a Google.
+  3. El usuario acepta. Google vuelve al backend (callback), que crea o vincula la cuenta
+     y redirige a APP_REDIRECT_URL?codigo=... (un código de un solo uso).
+  4. El iPhone reconoce la dirección exp://, cierra el navegador y la app canjea el código
+     por { token, cuenta } con canjearCodigoOAuth(). Luego abrirSesion().
+
+CREAR UNA PERSONA CON TELÉFONO
+  1. personas/index.js -> botón + -> /personas/formulario.
+  2. guardar() -> personas.crear() -> abre /personas/<id nuevo>.
+  3. En [id].js el + de Teléfonos abre HojaTelefono; su guardar() llama a
+     telefonos.crear() y luego onListo -> la pantalla recarga.
+
+GENERAR EL REPORTE PDF
+  1. reporte.js -> generar() -> descargarReporte(token).
+  2. srv-reportes le pide los datos a srv-gestion y dibuja el PDF con pdfkit.
+  3. El PDF se guarda en el iPhone y abrirReporte() lo muestra con Quick Look.
+
+SESIÓN VENCIDA (el token dura 2 horas)
+  1. Una petición recibe 401.
+  2. peticion() llama a la función registrada con alSesionExpirada.
+  3. Sesion.js ejecuta cerrarSesion() y avisa "Tu sesión expiró".
+  4. (app)/_layout.js ve que no hay token y redirige a /bienvenida.
+
+
+==========================================================================================
+ 13. PREGUNTAS QUE TE PUEDEN HACER
+==========================================================================================
+
+¿Dónde se guarda el token?
+  En el Keychain del iPhone con expo-secure-store (cifrado), en src/utils/almacen.js.
+  Mientras la app está abierta también está en la variable tokenActual de cliente.js.
+
+¿Cómo se envía el token al backend?
+  En peticion() (src/api/cliente.js), en el encabezado Authorization: Bearer <token>.
+
+¿Por qué el token no viaja en la URL con Google/Facebook?
+  Porque las URL quedan en el historial. El backend manda un código de un solo uso y la
+  app lo cambia por el token con un POST (canjearCodigoOAuth).
+
+¿Cómo se valida un formulario?
+  Primero en el celular con src/utils/validaciones.js (mismas reglas del backend), y si
+  el backend igual rechaza algo, sus errores por campo se muestran con e.porCampo.
+
+¿Cómo sabe la app a qué pantalla ir?
+  Expo Router convierte cada archivo de src/app en una ruta. Los _layout.js de (auth) y
+  (app) redirigen según haya o no sesión.
+
+¿Qué pasa si Render está dormido?
+  La petición espera hasta 75 segundos (config.tiempoMaximoMs) y la pantalla muestra
+  <Cargando /> con la nota de que el servidor se está despertando.
+
+¿Por qué la lista se actualiza sola al volver de crear una persona?
+  Por useFocusEffect: vuelve a llamar a cargar() cada vez que la pantalla se ve.
+
+¿Qué es el borrado lógico?
+  Al eliminar una persona el backend no la borra de la base de datos: la marca como
+  inactiva y deja de aparecer en la lista y en el reporte.

@@ -1,122 +1,98 @@
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
-import Animated from 'react-native-reanimated';
-import { entrada } from '../../tema/animaciones';
 import { Pantalla } from '../../componentes/Pantalla';
 import { Encabezado } from '../../componentes/Encabezado';
 import { Texto } from '../../componentes/Texto';
 import { Campo } from '../../componentes/Campo';
 import { Boton } from '../../componentes/Boton';
 import { AccesoProveedores } from '../../componentes/AccesoProveedores';
-import { ServidorDespertando, useEsperaLarga } from '../../componentes/ServidorDespertando';
 import { iniciarSesion } from '../../api/autenticacion';
 import { useSesion } from '../../contexto/Sesion';
 import { useAviso } from '../../contexto/Aviso';
 import { validarCorreo } from '../../utils/validaciones';
-import { colores, espacio } from '../../tema';
+import { colores } from '../../tema';
 
+/** Ruta "/login": iniciar sesión con correo y contraseña (o con Google/Facebook). */
 export default function Login() {
-  const params = useLocalSearchParams();
-  const { abrirSesion, credencialesPendientes } = useSesion();
+  const parametros = useLocalSearchParams(); // puede traer ?correo=... desde la verificación
+  const { abrirSesion } = useSesion();
   const avisar = useAviso();
-  const [correo, setCorreo] = useState(typeof params.correo === 'string' ? params.correo : '');
+  const [correo, setCorreo] = useState(parametros.correo || '');
   const [password, setPassword] = useState('');
-  const [errores, setErrores] = useState({});
+  const [errores, setErrores] = useState({}); // { correo: 'mensaje', password: 'mensaje' }
   const [enviando, setEnviando] = useState(false);
-  const esperaLarga = useEsperaLarga(enviando);
-  const campoPassword = useRef(null);
 
-  const entrar = async () => {
-    const nuevos = {
+  async function entrar() {
+    // 1. Validar antes de enviar
+    const nuevosErrores = {
       correo: validarCorreo(correo),
       password: password ? null : 'Escribe tu contraseña',
     };
-    setErrores(nuevos);
-    if (nuevos.correo || nuevos.password) return;
+    setErrores(nuevosErrores);
+    if (nuevosErrores.correo || nuevosErrores.password) return;
 
+    // 2. Enviar al backend
     setEnviando(true);
     try {
-      const sesion = await iniciarSesion({ correo: correo.trim(), password });
-      await abrirSesion(sesion);
-      avisar('exito', `Hola, ${sesion.cuenta?.nombre?.split(' ')[0] ?? ''}`.trim(), 'Sesión iniciada');
-    } catch (error) {
-      if (error.estado === 403) {
-        // Contraseña correcta pero la cuenta no está verificada: se pide el código
-        credencialesPendientes.current = { correo: correo.trim().toLowerCase(), password };
-        avisar('info', 'Te falta verificar tu correo con el código de 6 dígitos.', 'Cuenta sin verificar');
+      const respuesta = await iniciarSesion(correo.trim(), password);
+      await abrirSesion(respuesta); // al haber sesión, la app pasa sola a la lista de personas
+      avisar('exito', 'Hola, ' + respuesta.cuenta.nombre);
+    } catch (e) {
+      // 3. Mostrar el error según lo que respondió el backend
+      if (e.estado === 403) {
+        // 403 = la cuenta existe pero no ha verificado el correo
+        avisar('info', 'Primero verifica tu correo con el código de 6 dígitos.');
         router.push({ pathname: '/verificar', params: { correo: correo.trim().toLowerCase() } });
-      } else if (error.estado === 401) {
-        setErrores({ password: error.message });
-      } else if (error.detalles.length) {
-        setErrores(error.porCampo);
+      } else if (e.estado === 401) {
+        setErrores({ password: e.message }); // 401 = correo o contraseña incorrectos
+      } else if (e.tieneDetalles) {
+        setErrores(e.porCampo);
       } else {
-        avisar('error', error.message, 'No se pudo iniciar sesión');
+        avisar('error', e.message);
       }
-    } finally {
-      setEnviando(false);
     }
-  };
+    setEnviando(false);
+  }
 
   return (
     <Pantalla>
       <Encabezado titulo="" />
-      <Animated.View entering={entrada()}>
-        <Texto variante="titulo">Bienvenido{'\n'}de nuevo</Texto>
-        <Texto variante="cuerpo" color={colores.textoSuave} style={estilos.bajada}>
-          Inicia sesión para gestionar tu equipo.
-        </Texto>
-      </Animated.View>
+      <Texto variante="titulo">Bienvenido{'\n'}de nuevo</Texto>
+      <Texto variante="cuerpo" color={colores.textoSuave}>
+        Inicia sesión para gestionar tu equipo.
+      </Texto>
 
-      <Animated.View entering={entrada(1)} style={estilos.formulario}>
-        <Campo
-          etiqueta="Correo"
-          icono="mail-outline"
-          placeholder="tucorreo@ejemplo.com"
-          value={correo}
-          onChangeText={(t) => {
-            setCorreo(t);
-            if (errores.correo) setErrores((e) => ({ ...e, correo: null }));
-          }}
-          error={errores.correo}
-          keyboardType="email-address"
-          autoCapitalize="none"
-          autoComplete="email"
-          textContentType="username"
-          returnKeyType="next"
-          onSubmitEditing={() => campoPassword.current?.focus()}
-        />
-        <Campo
-          ref={campoPassword}
-          etiqueta="Contraseña"
-          icono="lock-closed-outline"
-          placeholder="Tu contraseña"
-          value={password}
-          onChangeText={(t) => {
-            setPassword(t);
-            if (errores.password) setErrores((e) => ({ ...e, password: null }));
-          }}
-          error={errores.password}
-          secreto
-          autoComplete="current-password"
-          textContentType="password"
-          returnKeyType="go"
-          onSubmitEditing={entrar}
-        />
-        <ServidorDespertando visible={esperaLarga} />
-        <Boton titulo="Iniciar sesión" flecha cargando={enviando} onPress={entrar} />
-      </Animated.View>
+      <Campo
+        etiqueta="Correo"
+        icono="mail-outline"
+        placeholder="tucorreo@ejemplo.com"
+        value={correo}
+        onChangeText={setCorreo}
+        error={errores.correo}
+        keyboardType="email-address"
+        autoCapitalize="none"
+        autoComplete="email"
+      />
+      <Campo
+        etiqueta="Contraseña"
+        icono="lock-closed-outline"
+        placeholder="Tu contraseña"
+        value={password}
+        onChangeText={setPassword}
+        error={errores.password}
+        secreto
+        autoComplete="current-password"
+      />
+      {enviando ? <Texto variante="pequeno">Si tarda, el servidor se está despertando (hasta 1 minuto).</Texto> : null}
+      <Boton titulo="Iniciar sesión" flecha cargando={enviando} onPress={entrar} />
 
-      <Animated.View entering={entrada(2)}>
-        <AccesoProveedores />
-      </Animated.View>
+      <AccesoProveedores />
 
       <View style={estilos.pie}>
         <Texto variante="pequeno">¿No tienes cuenta?</Texto>
-        <Pressable onPress={() => router.replace('/registro')} hitSlop={8}>
-          <Texto variante="fuerte" style={estilos.enlace}>
-            Regístrate
-          </Texto>
+        <Pressable onPress={() => router.replace('/registro')}>
+          <Texto variante="fuerte">Regístrate</Texto>
         </Pressable>
       </View>
     </Pantalla>
@@ -124,8 +100,5 @@ export default function Login() {
 }
 
 const estilos = StyleSheet.create({
-  bajada: { marginTop: espacio.sm },
-  formulario: { gap: espacio.md },
-  pie: { flexDirection: 'row', justifyContent: 'center', gap: 6, marginTop: espacio.sm },
-  enlace: { fontSize: 13, textDecorationLine: 'underline' },
+  pie: { flexDirection: 'row', justifyContent: 'center', gap: 6, marginTop: 8 },
 });

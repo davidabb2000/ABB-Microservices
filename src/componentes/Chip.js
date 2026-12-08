@@ -1,51 +1,25 @@
-import { useEffect } from 'react';
-import { StyleSheet } from 'react-native';
-import Animated, { interpolateColor, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import { Pressable, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { Presionable } from './Presionable';
-import { colores, fuentes, radios, espacio } from '../tema';
+import { Texto } from './Texto';
+import { colores } from '../tema';
 
-/** Píldora seleccionable (como "Living Room / Kitchen"). Activa = negra. */
-export function Chip({ texto, activo = false, onPress, icono, style }) {
-  const progreso = useSharedValue(activo ? 1 : 0);
-
-  useEffect(() => {
-    progreso.value = withTiming(activo ? 1 : 0, { duration: 220 });
-  }, [activo, progreso]);
-
-  const estiloFondo = useAnimatedStyle(() => ({
-    backgroundColor: interpolateColor(progreso.value, [0, 1], [colores.blanco, colores.carbon]),
-  }));
-  const estiloTexto = useAnimatedStyle(() => ({
-    color: interpolateColor(progreso.value, [0, 1], [colores.carbon, colores.blanco]),
-  }));
-
+/**
+ * Píldora seleccionable (filtros de ciudad, tipo de teléfono, red social).
+ *   <Chip texto="Bogotá" activo={ciudad === 'Bogotá'} onPress={() => setCiudad('Bogotá')} />
+ * Activa = fondo negro y letra blanca.
+ */
+export function Chip({ texto, activo, onPress, icono }) {
+  const colorTexto = activo ? colores.blanco : colores.carbon;
   return (
-    <Presionable
-      onPress={onPress}
-      escala={0.96}
-      accessibilityRole="button"
-      accessibilityState={{ selected: activo }}
-      style={style}
-    >
-      <Animated.View style={[estilos.chip, estiloFondo]}>
-        {icono ? <Ionicons name={icono} size={15} color={activo ? colores.blanco : colores.carbon} /> : null}
-        <Animated.Text style={[estilos.texto, estiloTexto]} numberOfLines={1}>
-          {texto}
-        </Animated.Text>
-      </Animated.View>
-    </Presionable>
+    <Pressable onPress={onPress} style={[estilos.chip, { backgroundColor: activo ? colores.carbon : colores.blanco }]}>
+      {icono ? <Ionicons name={icono} size={15} color={colorTexto} /> : null}
+      <Texto variante="pequeno" color={colorTexto}>
+        {texto}
+      </Texto>
+    </Pressable>
   );
 }
 
 const estilos = StyleSheet.create({
-  chip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    height: 40,
-    paddingHorizontal: espacio.lg,
-    borderRadius: radios.pildora,
-  },
-  texto: { fontFamily: fuentes.media, fontSize: 13 },
+  chip: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 40, paddingHorizontal: 16, borderRadius: 999 },
 });

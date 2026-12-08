@@ -4,35 +4,32 @@ import { urlOAuth, canjearCodigoOAuth } from '../api/autenticacion';
 import { ErrorApi } from '../api/cliente';
 
 /**
- * Dirección a la que el backend debe devolver al usuario después de Google
- * o Facebook (deep link). Debe ser igual a la variable APP_REDIRECT_URL de Render.
- *   - En Expo Go:  exp://IP-DE-TU-PC:8081/--/auth
- *   - En una app instalada:  gestionpersonal://auth
+ * Dirección a la que el backend devuelve al usuario después de Google o Facebook
+ * (deep link). Debe ser igual a la variable APP_REDIRECT_URL de Render.
+ *   En Expo Go:            exp://IP-DE-TU-PC:8081/--/auth
+ *   En la app instalada:   gestionpersonal://auth
  */
 export function urlRetornoApp() {
   return Linking.createURL('auth');
 }
 
 /**
- * Flujo completo con Google o Facebook (OAuth 2.0, Authorization Code):
- *  1. Abre el navegador seguro del iPhone en /api/auth/{proveedor}
- *  2. El usuario autoriza y el backend redirige al deep link con ?codigo=...
- *  3. Se cambia ese código de un solo uso por el JWT (el token nunca viaja en la URL)
+ * Inicio de sesión con Google o Facebook (OAuth 2.0):
+ *  1. Abre el navegador del iPhone en /api/auth/google (o /facebook).
+ *  2. El usuario acepta y el backend lo devuelve a la app con ?codigo=...
+ *  3. Ese código (de un solo uso) se cambia por el token. El token nunca viaja en la URL.
+ * Devuelve { token, cuenta }, o null si el usuario cerró la ventana.
  */
 export async function iniciarConProveedor(proveedor) {
-  const retorno = urlRetornoApp();
-  const resultado = await WebBrowser.openAuthSessionAsync(urlOAuth(proveedor), retorno);
+  const resultado = await WebBrowser.openAuthSessionAsync(urlOAuth(proveedor), urlRetornoApp());
 
-  if (resultado.type !== 'success') {
-    return { cancelado: true };
-  }
+  // El usuario cerró la ventana sin terminar
+  if (resultado.type !== 'success') return null;
 
-  const { queryParams } = Linking.parse(resultado.url);
-  if (queryParams?.error) {
-    throw new ErrorApi(String(queryParams.mensaje || 'No se completó el inicio de sesión'), 400);
+  // Lee los parámetros de la dirección: exp://.../auth?codigo=abc
+  const parametros = Linking.parse(resultado.url).queryParams || {};
+  if (parametros.error) {
+    throw new ErrorApi(parametros.mensaje || 'No se completó el inicio de sesión', 400);
   }
-  if (!queryParams?.codigo) {
-    throw new ErrorApi('El servidor no devolvió el código de inicio de sesión', 400);
-  }
-  return canjearCodigoOAuth(String(queryParams.codigo));
+  return canjearCodigoOAuth(parametros.codigo);
 }

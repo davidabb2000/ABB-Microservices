@@ -1,60 +1,58 @@
-// Mismas reglas que valida el backend: así el usuario ve el error antes de enviar.
-// (El backend vuelve a validar todo: nunca se confía solo en el cliente.)
+// Mismas reglas que valida el backend. Así el usuario ve el error antes de enviar.
+// (El backend vuelve a validar todo: nunca se confía solo en el celular.)
+// Cada función devuelve el mensaje de error, o null si el valor está bien.
 
-const REGEX_CORREO = /^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i;
-
+// Reglas de la contraseña (la pantalla de registro las muestra como lista)
 export const reglasPassword = [
-  { id: 'largo', texto: 'Mínimo 8 caracteres', cumple: (p) => p.length >= 8 },
-  { id: 'mayuscula', texto: 'Una mayúscula', cumple: (p) => /[A-Z]/.test(p) },
-  { id: 'minuscula', texto: 'Una minúscula', cumple: (p) => /[a-z]/.test(p) },
-  { id: 'numero', texto: 'Un número', cumple: (p) => /\d/.test(p) },
+  { texto: 'Mínimo 8 caracteres', cumple: (p) => p.length >= 8 },
+  { texto: 'Una mayúscula', cumple: (p) => /[A-Z]/.test(p) },
+  { texto: 'Una minúscula', cumple: (p) => /[a-z]/.test(p) },
+  { texto: 'Un número', cumple: (p) => /[0-9]/.test(p) },
 ];
 
-export function validarCorreo(valor) {
-  if (!valor?.trim()) return 'Escribe tu correo';
-  if (!REGEX_CORREO.test(valor.trim())) return 'El correo no tiene un formato válido';
+export function validarCorreo(correo) {
+  if (!correo.trim()) return 'Escribe tu correo';
+  if (!/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(correo.trim())) return 'El correo no tiene un formato válido';
   return null;
 }
 
-export function validarPassword(valor) {
-  if (!valor) return 'Escribe una contraseña';
-  const falla = reglasPassword.find((r) => !r.cumple(valor));
-  return falla ? `Falta: ${falla.texto.toLowerCase()}` : null;
-}
-
-export function validarTexto(valor, nombre, max) {
-  if (!valor?.trim()) return `${nombre} es obligatorio`;
-  if (valor.trim().length > max) return `Máximo ${max} caracteres`;
+export function validarPassword(password) {
+  if (!password) return 'Escribe una contraseña';
+  for (const regla of reglasPassword) {
+    if (!regla.cumple(password)) return 'Falta: ' + regla.texto.toLowerCase();
+  }
   return null;
 }
 
-export function validarFecha(valor) {
-  if (!valor) return 'La fecha es obligatoria';
-  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(valor);
-  if (!m) return 'Usa el formato AAAA-MM-DD';
-  const [a, mes, d] = [Number(m[1]), Number(m[2]), Number(m[3])];
-  const fecha = new Date(Date.UTC(a, mes - 1, d));
-  if (fecha.getUTCFullYear() !== a || fecha.getUTCMonth() !== mes - 1 || fecha.getUTCDate() !== d) {
+/** Texto obligatorio con un largo máximo. Ej: validarTexto(nombre, 'El nombre', 60) */
+export function validarTexto(valor, nombreCampo, maximo) {
+  if (!valor.trim()) return nombreCampo + ' es obligatorio';
+  if (valor.trim().length > maximo) return 'Máximo ' + maximo + ' caracteres';
+  return null;
+}
+
+/** Fecha 'AAAA-MM-DD' que exista, después de 1900 y que no esté en el futuro */
+export function validarFecha(fecha) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(fecha)) return 'Usa el formato AAAA-MM-DD';
+  const [anio, mes, dia] = fecha.split('-').map(Number);
+  const objeto = new Date(anio, mes - 1, dia);
+  // Si la fecha no existe (ej. 2001-02-31), JavaScript la "corre" a otro día
+  if (objeto.getFullYear() !== anio || objeto.getMonth() !== mes - 1 || objeto.getDate() !== dia) {
     return 'Esa fecha no existe';
   }
-  if (a < 1900) return 'Debe ser posterior a 1900';
-  if (fecha > new Date()) return 'No puede estar en el futuro';
+  if (anio < 1900) return 'Debe ser posterior a 1900';
+  if (objeto > new Date()) return 'No puede estar en el futuro';
   return null;
 }
 
-export function validarTelefono(valor) {
-  if (!valor?.trim()) return 'Escribe el número';
-  if (!/^\+?\d{7,15}$/.test(valor.trim())) return 'Entre 7 y 15 dígitos (puede iniciar con +)';
+/** De 7 a 15 dígitos, puede empezar con + */
+export function validarTelefono(numero) {
+  if (!/^\+?\d{7,15}$/.test(numero.trim())) return 'Entre 7 y 15 dígitos (puede iniciar con +)';
   return null;
 }
 
-export function validarUrl(valor) {
-  if (!valor?.trim()) return 'La dirección es obligatoria';
-  if (!/^https?:\/\/\S+\.\S+/i.test(valor.trim())) return 'Debe empezar con http:// o https://';
+/** Dirección web que empiece con http:// o https:// */
+export function validarUrl(url) {
+  if (!/^https?:\/\/\S+\.\S+/i.test(url.trim())) return 'Debe empezar con http:// o https://';
   return null;
-}
-
-/** Junta errores del cliente; devuelve null si no hay ninguno */
-export function sinErrores(errores) {
-  return Object.values(errores).every((e) => !e);
 }

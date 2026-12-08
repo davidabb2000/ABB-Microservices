@@ -1,45 +1,36 @@
 import { peticion } from './cliente';
 import { config } from '../config';
 
-// Endpoints del microservicio srv-autenticacion
+// Llamadas al microservicio srv-autenticacion
 
-export const registrar = ({ correo, password, nombre }) =>
-  peticion('autenticacion', '/api/auth/registro', {
-    metodo: 'POST',
-    cuerpo: { correo, password, nombre },
-    conToken: false,
-  });
+export function registrar(correo, password, nombre) {
+  return peticion('autenticacion', '/api/auth/registro', { metodo: 'POST', cuerpo: { correo, password, nombre } });
+}
 
-export const verificar = ({ correo, codigo }) =>
-  peticion('autenticacion', '/api/auth/verificar', {
-    metodo: 'POST',
-    cuerpo: { correo, codigo },
-    conToken: false,
-  });
+export function verificar(correo, codigo) {
+  return peticion('autenticacion', '/api/auth/verificar', { metodo: 'POST', cuerpo: { correo, codigo } });
+}
 
-export const reenviarCodigo = (correo) =>
-  peticion('autenticacion', '/api/auth/reenviar-verificacion', {
-    metodo: 'POST',
-    cuerpo: { correo },
-    conToken: false,
-  });
+export function reenviarCodigo(correo) {
+  return peticion('autenticacion', '/api/auth/reenviar-verificacion', { metodo: 'POST', cuerpo: { correo } });
+}
 
-export const iniciarSesion = ({ correo, password }) =>
-  peticion('autenticacion', '/api/auth/login', {
-    metodo: 'POST',
-    cuerpo: { correo, password },
-    conToken: false,
-  });
+/** Responde { token, cuenta } */
+export function iniciarSesion(correo, password) {
+  return peticion('autenticacion', '/api/auth/login', { metodo: 'POST', cuerpo: { correo, password } });
+}
 
-/** Cambia el código de un solo uso del flujo OAuth por el JWT */
-export const canjearCodigoOAuth = (codigo) =>
-  peticion('autenticacion', '/api/auth/oauth/token', {
-    metodo: 'POST',
-    cuerpo: { codigo },
-    conToken: false,
-  });
+/** Cambia el código de un solo uso de Google/Facebook por { token, cuenta } */
+export function canjearCodigoOAuth(codigo) {
+  return peticion('autenticacion', '/api/auth/oauth/token', { metodo: 'POST', cuerpo: { codigo } });
+}
 
-export const obtenerPerfil = () => peticion('autenticacion', '/api/auth/perfil');
+/** Datos de la cuenta con la sesión abierta */
+export function obtenerPerfil() {
+  return peticion('autenticacion', '/api/auth/perfil');
+}
 
-/** Dirección que abre el navegador para iniciar sesión con Google o Facebook */
-export const urlOAuth = (proveedor) => `${config.api.autenticacion}/api/auth/${proveedor}`;
+/** Dirección que se abre en el navegador para entrar con 'google' o 'facebook' */
+export function urlOAuth(proveedor) {
+  return config.api.autenticacion + '/api/auth/' + proveedor;
+}

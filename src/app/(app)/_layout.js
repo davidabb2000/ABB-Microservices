@@ -1,38 +1,32 @@
-import { ActivityIndicator, View } from 'react-native';
 import { Redirect } from 'expo-router';
 import { Tabs } from 'expo-router/tabs';
 import { useSesion } from '../../contexto/Sesion';
 import { BarraInferior } from '../../componentes/BarraInferior';
+import { Cargando } from '../../componentes/Cargando';
 import { colores } from '../../tema';
 
-/** Zona privada: solo con sesión. Pestañas con la barra flotante personalizada. */
-export default function LayoutApp() {
+/**
+ * Layout de la zona privada (solo con sesión): 4 pestañas con la barra flotante.
+ * Las pestañas son los archivos de esta carpeta: personas, redes, reporte y perfil.
+ */
+export default function LayoutPrivado() {
   const { cargando, token } = useSesion();
 
-  // Mientras se lee el token guardado no se monta ninguna pantalla:
-  // así ninguna petición sale sin el encabezado Authorization.
-  if (cargando) {
-    return (
-      <View style={{ flex: 1, backgroundColor: colores.fondo, alignItems: 'center', justifyContent: 'center' }}>
-        <ActivityIndicator color={colores.carbon} />
-      </View>
-    );
-  }
+  // Mientras se lee la sesión guardada no se muestra nada (así ninguna petición sale sin token)
+  if (cargando) return <Cargando />;
+  // Sin sesión no se puede entrar aquí
   if (!token) return <Redirect href="/bienvenida" />;
 
   return (
     <Tabs
-      tabBar={(props) => <BarraInferior {...props} />}
-      screenOptions={{
-        headerShown: false,
-        sceneStyle: { backgroundColor: colores.fondo },
-        animation: 'fade',
-      }}
+      tabBar={() => <BarraInferior />} // nuestra propia barra en vez de la de iOS
+      screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: colores.fondo } }}
     >
-      <Tabs.Screen name="personas" options={{ title: 'Personas' }} />
-      <Tabs.Screen name="redes" options={{ title: 'Redes sociales' }} />
-      <Tabs.Screen name="reporte" options={{ title: 'Reporte' }} />
-      <Tabs.Screen name="perfil" options={{ title: 'Perfil' }} />
+      {/* Cada pestaña se declara aquí (Expo Router no muestra las que no están declaradas) */}
+      <Tabs.Screen name="personas" />
+      <Tabs.Screen name="redes" />
+      <Tabs.Screen name="reporte" />
+      <Tabs.Screen name="perfil" />
     </Tabs>
   );
 }

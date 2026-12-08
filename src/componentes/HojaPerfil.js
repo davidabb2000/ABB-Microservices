@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Linking, StyleSheet, View } from 'react-native';
+import { Alert, Linking, StyleSheet, View } from 'react-native';
 import { HojaInferior } from './HojaInferior';
 import { Campo } from './Campo';
 import { Chip } from './Chip';
@@ -9,44 +9,46 @@ import { perfilesSociales, redesSociales } from '../api/gestion';
 import { useAviso } from '../contexto/Aviso';
 import { validarUrl } from '../utils/validaciones';
 import { iconoRed } from '../utils/iconos';
-import { colores, espacio } from '../tema';
+import { colores } from '../tema';
 
 /**
- * Formulario de perfil social en una hoja inferior.
- * Nuevo: se elige la red (solo las que la persona aún no tiene) y la dirección.
- * Edición: solo cambia la dirección; además se puede abrir o eliminar.
+ * Formulario de un perfil social dentro de una hoja inferior.
+ * - Sin `perfil`: se elige la red (solo las que la persona aún no tiene) y la dirección.
+ * - Con `perfil`: solo se cambia la dirección; además se puede abrir o eliminar.
+ * `redesUsadas` son los ids de las redes donde la persona ya tiene perfil.
  */
-export function HojaPerfil({ visible, usuarioId, perfil, redesUsadas = [], onCerrar, onGuardado, onEliminar }) {
+export function HojaPerfil({ visible, usuarioId, perfil, redesUsadas, onCerrar, onListo }) {
   const avisar = useAviso();
-  const [redes, setRedes] = useState(null);
-  const [redId, setRedId] = useState(null);
+  const [redes, setRedes] = useState([]); // catálogo de redes sociales
+  const [redId, setRedId] = useState(null); // red elegida
   const [url, setUrl] = useState('');
-  const [errores, setErrores] = useState({});
+  const [error, setError] = useState(null);
   const [guardando, setGuardando] = useState(false);
 
+  // Cada vez que se abre: llena el formulario y, si es nuevo, carga el catálogo de redes
   useEffect(() => {
     if (!visible) return;
-    setUrl(perfil?.urlPerfil ?? 'https://');
-    setRedId(perfil?.redSocialId ?? null);
-    setErrores({});
+    setUrl(perfil ? perfil.urlPerfil : 'https://');
+    setRedId(null);
+    setError(null);
     if (!perfil) {
-      setRedes(null);
-      redesSociales
-        .listar()
-        .then(setRedes)
-        .catch((e) => {
-          setRedes([]);
-          avisar('error', e.message, 'No se cargaron las redes');
-        });
+      redesSociales.listar().then(setRedes).catch((e) => avisar('error', e.message));
     }
   }, [visible, perfil, avisar]);
 
-  const disponibles = (redes ?? []).filter((r) => !redesUsadas.includes(r.id));
+  // Una persona tiene máximo un perfil por red: se ocultan las redes que ya usa
+  const disponibles = redes.filter((r) => !redesUsadas.includes(r.id));
 
-  const guardar = async () => {
-    const nuevos = { redSocialId: perfil || redId ? null : 'Elige una red social', urlPerfil: validarUrl(url) };
-    setErrores(nuevos);
-    if (nuevos.redSocialId || nuevos.urlPerfil) return;
+  async function guardar() {
+    if (!perfil && !redId) {
+      setError('Elige una red social');
+      return;
+    }
+    const mensaje = validarUrl(url);
+    if (mensaje) {
+      setError(mensaje);
+      return;
+    }
     setGuardando(true);
     try {
       if (perfil) {
@@ -54,54 +56,51 @@ export function HojaPerfil({ visible, usuarioId, perfil, redesUsadas = [], onCer
       } else {
         await perfilesSociales.crear({ redSocialId: redId, usuarioId, urlPerfil: url.trim() });
       }
-      avisar('exito', url.trim(), perfil ? 'Perfil actualizado' : 'Perfil agregado');
-      onGuardado();
-    } catch (err) {
-      if (err.detalles.length) setErrores(err.porCampo);
-      else avisar('error', err.message, 'No se pudo guardar');
-    } finally {
-      setGuardando(false);
+      avisar('exito', perfil ? 'Perfil actualizado' : 'Perfil agregado');
+      onListo();
+    } catch (e) {
+      setError(e.porCampo.urlPerfil || e.message);
     }
-  };
+    setGuardando(false);
+  }
+
+  function eliminar() {
+    Alert.alert('¿Eliminar perfil?', 'Se quitará el perfil de ' + perfil.redSocial, [
+      { text: 'Cancelar', style: 'cancel' },
+      {
+        text: 'Eliminar',
+        style: 'destructive',
+        onPress: async () => {
+          try {
+            await perfilesSociales.eliminar(perfil.redSocialId, usuarioId);
+            avisar('exito', 'Perfil eliminado');
+            onListo();
+          } catch (e) {
+            avisar('error', e.message);
+          }
+        },
+      },
+    ]);
+  }
 
   return (
     <HojaInferior
       visible={visible}
       onCerrar={onCerrar}
       titulo={perfil ? perfil.redSocial : 'Nuevo perfil social'}
-      subtitulo={perfil ? 'Dirección del perfil' : 'Una persona tiene máximo un perfil por red'}
+      subtitulo="Una persona tiene máximo un perfil por red"
     >
+      {/* Solo al crear: elegir la red */}
       {!perfil ? (
         <>
-          <Texto variante="diminuto" style={estilos.etiqueta}>
-            RED SOCIAL
-          </Texto>
-          {redes === null ? (
-            <ActivityIndicator color={colores.carbon} />
-          ) : disponibles.length === 0 ? (
-            <Texto variante="pequeno">
-              Esta persona ya tiene perfil en todas las redes. Crea más redes en la pestaña Redes.
-            </Texto>
-          ) : (
-            <View style={estilos.redes}>
-              {disponibles.map((r) => (
-                <Chip
-                  key={r.id}
-                  texto={r.nombre}
-                  icono={iconoRed(r.nombre)}
-                  activo={redId === r.id}
-                  onPress={() => {
-                    setRedId(r.id);
-                    setErrores((e) => ({ ...e, redSocialId: null }));
-                  }}
-                />
-              ))}
-            </View>
-          )}
-          {errores.redSocialId ? (
-            <Texto variante="pequeno" color={colores.error}>
-              {errores.redSocialId}
-            </Texto>
+          <Texto variante="pequeno">Red social</Texto>
+          <View style={estilos.fila}>
+            {disponibles.map((r) => (
+              <Chip key={r.id} texto={r.nombre} icono={iconoRed(r.nombre)} activo={redId === r.id} onPress={() => setRedId(r.id)} />
+            ))}
+          </View>
+          {redes.length > 0 && disponibles.length === 0 ? (
+            <Texto variante="pequeno">Esta persona ya tiene perfil en todas las redes.</Texto>
           ) : null}
         </>
       ) : null}
@@ -109,28 +108,21 @@ export function HojaPerfil({ visible, usuarioId, perfil, redesUsadas = [], onCer
       <Campo
         etiqueta="Dirección del perfil"
         icono="link-outline"
-        placeholder="https://..."
         value={url}
-        onChangeText={(t) => {
-          setUrl(t);
-          if (errores.urlPerfil) setErrores((e) => ({ ...e, urlPerfil: null }));
-        }}
-        error={errores.urlPerfil}
+        onChangeText={setUrl}
+        error={error}
         keyboardType="url"
         autoCapitalize="none"
         autoCorrect={false}
       />
+
       <Boton titulo={perfil ? 'Guardar cambios' : 'Agregar perfil'} flecha cargando={guardando} onPress={guardar} />
+
+      {/* Solo al editar: abrir el perfil en el navegador o eliminarlo */}
       {perfil ? (
         <View style={estilos.fila}>
-          <Boton
-            titulo="Abrir"
-            icono="open-outline"
-            variante="claro"
-            onPress={() => Linking.openURL(perfil.urlPerfil).catch(() => {})}
-            style={estilos.flex}
-          />
-          <Boton titulo="Eliminar" icono="trash-outline" variante="peligro" onPress={onEliminar} style={estilos.flex} />
+          <Boton titulo="Abrir" icono="open-outline" variante="claro" onPress={() => Linking.openURL(perfil.urlPerfil)} style={estilos.mitad} />
+          <Boton titulo="Eliminar" icono="trash-outline" variante="peligro" onPress={eliminar} style={estilos.mitad} />
         </View>
       ) : null}
     </HojaInferior>
@@ -138,8 +130,6 @@ export function HojaPerfil({ visible, usuarioId, perfil, redesUsadas = [], onCer
 }
 
 const estilos = StyleSheet.create({
-  etiqueta: { marginLeft: 6 },
-  redes: { flexDirection: 'row', flexWrap: 'wrap', gap: espacio.sm },
-  fila: { flexDirection: 'row', gap: espacio.md },
-  flex: { flex: 1 },
+  fila: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  mitad: { flex: 1 },
 });

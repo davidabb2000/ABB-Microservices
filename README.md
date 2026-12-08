@@ -21,6 +21,8 @@ la ayuda del login: cópiala en Render antes de probar.
 ## Estructura
 
 - `src/app/` pantallas (Expo Router): `(auth)` bienvenida, login, registro, verificar · `(app)` personas, redes, reporte, perfil
-- `src/componentes/` componentes reutilizables con animaciones (Reanimated)
+- `src/componentes/` componentes reutilizables (botones, campos, tarjetas, hojas)
+
+La explicación completa del código, archivo por archivo y en orden, está en [EXPLICACION.txt](EXPLICACION.txt).
 - `src/api/` llamadas a los microservicios · `src/contexto/` sesión (token en SecureStore) y avisos
 - `src/tema/` colores, fuentes, radios y espacios

@@ -1,101 +1,67 @@
-import { forwardRef, useState } from 'react';
+import { useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
-import Animated, { FadeOut, interpolateColor, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
-import { aparecer } from '../tema/animaciones';
 import { Ionicons } from '@expo/vector-icons';
 import { Texto } from './Texto';
-import { colores, fuentes, radios, espacio } from '../tema';
+import { colores, fuentes } from '../tema';
 
 /**
  * Campo de texto con etiqueta, ícono y mensaje de error.
- * El borde se anima a negro al enfocar y a rojo si hay error.
- * Con `secreto` agrega el ojo para mostrar/ocultar la contraseña.
+ *   <Campo etiqueta="Correo" icono="mail-outline" value={correo} onChangeText={setCorreo} error={errores.correo} />
+ * Props propias:
+ *   etiqueta  texto arriba del campo
+ *   icono     ícono de Ionicons a la izquierda
+ *   error     mensaje en rojo debajo (y borde rojo)
+ *   ayuda     texto gris debajo cuando no hay error
+ *   secreto   para contraseñas: oculta el texto y agrega el botón del ojo
+ * Las demás props (value, onChangeText, placeholder, keyboardType...) pasan directo al TextInput.
  */
-export const Campo = forwardRef(function Campo(
-  { etiqueta, icono, error, secreto = false, ayuda, style, onFocus, onBlur, ...props },
-  ref
-) {
-  const [oculto, setOculto] = useState(secreto);
-  const foco = useSharedValue(0);
+export function Campo({ etiqueta, icono, error, ayuda, secreto, ...otras }) {
+  const [enfocado, setEnfocado] = useState(false); // true mientras el cursor está en el campo
+  const [oculto, setOculto] = useState(true); // para mostrar u ocultar la contraseña
 
-  const estiloBorde = useAnimatedStyle(() => ({
-    borderColor: error
-      ? colores.error
-      : interpolateColor(foco.value, [0, 1], [colores.blanco, colores.carbon]),
-  }));
+  // Color del borde: rojo si hay error, negro si está enfocado, blanco si no
+  let colorBorde = colores.blanco;
+  if (enfocado) colorBorde = colores.carbon;
+  if (error) colorBorde = colores.error;
 
   return (
-    <View style={[estilos.contenedor, style]}>
-      {etiqueta ? (
-        <Texto variante="diminuto" style={estilos.etiqueta}>
-          {etiqueta.toUpperCase()}
-        </Texto>
-      ) : null}
-      <Animated.View style={[estilos.caja, estiloBorde]}>
+    <View style={estilos.contenedor}>
+      {etiqueta ? <Texto variante="pequeno">{etiqueta}</Texto> : null}
+
+      <View style={[estilos.caja, { borderColor: colorBorde }]}>
         {icono ? <Ionicons name={icono} size={19} color={colores.textoSuave} /> : null}
         <TextInput
-          ref={ref}
           style={estilos.entrada}
-          placeholderTextColor={colores.textoTenue}
-          secureTextEntry={oculto}
-          selectionColor={colores.carbon}
-          onFocus={(e) => {
-            foco.value = withTiming(1, { duration: 180 });
-            onFocus?.(e);
-          }}
-          onBlur={(e) => {
-            foco.value = withTiming(0, { duration: 180 });
-            onBlur?.(e);
-          }}
-          {...props}
+          placeholderTextColor="#B5B5B5"
+          secureTextEntry={secreto && oculto}
+          onFocus={() => setEnfocado(true)}
+          onBlur={() => setEnfocado(false)}
+          {...otras}
         />
         {secreto ? (
-          <Pressable
-            onPress={() => setOculto((o) => !o)}
-            hitSlop={10}
-            accessibilityLabel={oculto ? 'Mostrar contraseña' : 'Ocultar contraseña'}
-          >
+          <Pressable onPress={() => setOculto(!oculto)} hitSlop={10}>
             <Ionicons name={oculto ? 'eye-outline' : 'eye-off-outline'} size={20} color={colores.textoSuave} />
           </Pressable>
         ) : null}
-      </Animated.View>
-      {error ? (
-        <Animated.View entering={aparecer} exiting={FadeOut.duration(120)} style={estilos.error}>
-          <Ionicons name="alert-circle" size={14} color={colores.error} />
-          <Texto variante="pequeno" color={colores.error} style={estilos.textoError}>
-            {error}
-          </Texto>
-        </Animated.View>
-      ) : ayuda ? (
-        <Texto variante="pequeno" style={estilos.ayuda}>
-          {ayuda}
-        </Texto>
-      ) : null}
+      </View>
+
+      {error ? <Texto variante="pequeno" color={colores.error}>{error}</Texto> : null}
+      {!error && ayuda ? <Texto variante="pequeno">{ayuda}</Texto> : null}
     </View>
   );
-});
+}
 
 const estilos = StyleSheet.create({
   contenedor: { gap: 6 },
-  etiqueta: { marginLeft: 6 },
   caja: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: espacio.sm,
+    gap: 8,
     backgroundColor: colores.blanco,
-    borderRadius: radios.md,
+    borderRadius: 18,
     borderWidth: 1.5,
-    paddingHorizontal: espacio.lg,
+    paddingHorizontal: 16,
     minHeight: 54,
   },
-  entrada: {
-    flex: 1,
-    fontFamily: fuentes.regular,
-    fontSize: 15,
-    color: colores.texto,
-    paddingVertical: 14,
-  },
-  error: { flexDirection: 'row', alignItems: 'center', gap: 5, marginLeft: 6 },
-  textoError: { flexShrink: 1 },
-  ayuda: { marginLeft: 6 },
+  entrada: { flex: 1, fontFamily: fuentes.regular, fontSize: 15, color: colores.carbon, paddingVertical: 14 },
 });

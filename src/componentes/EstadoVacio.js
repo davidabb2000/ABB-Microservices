@@ -1,33 +1,31 @@
 import { StyleSheet, View } from 'react-native';
-import Animated from 'react-native-reanimated';
-import { aparecer } from '../tema/animaciones';
 import { Ionicons } from '@expo/vector-icons';
 import { Texto } from './Texto';
 import { Boton } from './Boton';
-import { colores, espacio } from '../tema';
+import { colores } from '../tema';
 
-/** Mensaje amable cuando no hay datos o algo falló, con una acción opcional. */
-export function EstadoVacio({ icono = 'people-outline', titulo, mensaje, accion, onAccion, error = false }) {
+/**
+ * Mensaje cuando no hay datos o algo falló, con un botón opcional.
+ *   <EstadoVacio icono="search" titulo="Sin resultados" mensaje="Prueba con otro nombre" />
+ *   <EstadoVacio titulo="Error" mensaje={error} accion="Reintentar" onAccion={cargar} />
+ */
+export function EstadoVacio({ icono = 'people-outline', titulo, mensaje, accion, onAccion }) {
   return (
-    <Animated.View entering={aparecer} style={estilos.contenedor}>
-      <View style={[estilos.icono, error && { backgroundColor: colores.errorSuave }]}>
-        <Ionicons name={icono} size={30} color={error ? colores.error : colores.olivaOscuro} />
+    <View style={estilos.contenedor}>
+      <View style={estilos.icono}>
+        <Ionicons name={icono} size={30} color={colores.olivaOscuro} />
       </View>
       <Texto variante="subtitulo" centro>
         {titulo}
       </Texto>
-      {mensaje ? (
-        <Texto variante="pequeno" centro style={estilos.mensaje}>
-          {mensaje}
-        </Texto>
-      ) : null}
-      {accion ? <Boton titulo={accion} onPress={onAccion} variante="oscuro" style={estilos.boton} /> : null}
-    </Animated.View>
+      {mensaje ? <Texto variante="pequeno" centro>{mensaje}</Texto> : null}
+      {accion ? <Boton titulo={accion} onPress={onAccion} style={estilos.boton} /> : null}
+    </View>
   );
 }
 
 const estilos = StyleSheet.create({
-  contenedor: { alignItems: 'center', paddingVertical: espacio.xxl, paddingHorizontal: espacio.xl, gap: espacio.sm },
+  contenedor: { alignItems: 'center', paddingVertical: 28, gap: 8 },
   icono: {
     width: 72,
     height: 72,
@@ -35,8 +33,6 @@ const estilos = StyleSheet.create({
     backgroundColor: colores.olivaSuave,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: espacio.sm,
   },
-  mensaje: { maxWidth: 280 },
-  boton: { marginTop: espacio.md, alignSelf: 'stretch' },
+  boton: { marginTop: 12, alignSelf: 'stretch' },
 });
