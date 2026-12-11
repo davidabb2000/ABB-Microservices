@@ -41,9 +41,14 @@ Todo se corre en PowerShell dentro de la carpeta frontend:
 
   En la terminal de Expo:  r = recargar la app,  Ctrl + C = detener el servidor.
 
-Importante: Google y Facebook devuelven al usuario a la dirección de APP_REDIRECT_URL
-(Render). En Expo Go esa dirección tiene la IP del PC, por ejemplo
-exp://10.1.95.54:8081/--/auth. La pantalla Perfil de la app muestra la correcta.
+Importante: después de Google o Facebook, el backend devuelve al usuario a la app.
+  - En Expo Go la dirección tiene la IP del PC (ej. exp://10.1.95.54:8081/--/auth) y debe
+    ser igual a APP_REDIRECT_URL en Render. La pantalla Perfil de la app muestra la correcta.
+  - En el APK de Android la dirección es gestionpersonal://auth y el backend ya la acepta.
+
+El APK de Android se compila en la nube de Expo con:
+  npx eas-cli@latest build -p android --profile preview
+(el perfil "preview" está en eas.json). Al terminar da un enlace para descargar el .apk.
 
 
 ==========================================================================================
@@ -279,12 +284,13 @@ o null si el valor está bien. (El backend vuelve a validar todo.)
 ------------------------------------------------------------------------------------------
   urlRetornoApp()
       Linking.createURL('auth'): la dirección del deep link de la app.
-      En Expo Go: exp://IP:8081/--/auth. Debe ser igual a APP_REDIRECT_URL en Render.
+      En Expo Go: exp://IP:8081/--/auth. En el APK: gestionpersonal://auth.
 
   iniciarConProveedor(proveedor)       ('google' o 'facebook')
-      1. WebBrowser.openAuthSessionAsync abre el navegador seguro del iPhone en
-         /api/auth/google. El segundo parámetro es la dirección de retorno: cuando el
-         backend redirige ahí, el navegador se cierra solo.
+      1. WebBrowser.openAuthSessionAsync abre el navegador seguro del celular en
+         /api/auth/google?retorno=<dirección de la app>. Con "retorno" el backend sabe a qué
+         dirección volver (solo acepta las permitidas). El segundo parámetro es esa misma
+         dirección: cuando el backend redirige ahí, el navegador se cierra solo.
       2. Si el usuario cerró la ventana, devuelve null.
       3. Linking.parse lee los parámetros de la dirección de retorno (?codigo=... o
          ?error=...). Si hay error, lanza ErrorApi con el mensaje.
@@ -336,7 +342,7 @@ o null si el valor está bien. (El backend vuelve a validar todo.)
   iniciarSesion(correo, password)       POST /api/auth/login -> { token, cuenta }
   canjearCodigoOAuth(codigo)            POST /api/auth/oauth/token -> { token, cuenta }
   obtenerPerfil()                       GET  /api/auth/perfil
-  urlOAuth(proveedor)                   la dirección .../api/auth/google o /facebook
+  urlOAuth(proveedor, retorno)          la dirección .../api/auth/google?retorno=... (o /facebook)
 
 ------------------------------------------------------------------------------------------
  gestion.js  - microservicio srv-gestion (todas llevan token)
@@ -358,7 +364,8 @@ Agrupadas en 4 objetos. Ejemplo de uso: await personas.crear({ nombre, ... })
       del iPhone (Paths.cache) con el token en el encabezado. idempotent: true reemplaza
       el archivo anterior. Devuelve el archivo.
   abrirReporte(archivo)
-      archivo.preview() lo abre con Quick Look (el visor de PDF del iPhone).
+      File.preview(archivo) lo abre: en el iPhone con Quick Look y en Android con la app
+      de PDF instalada.
       Si no puede, abre el menú de compartir.
   compartirReporte(archivo)
       Sharing.shareAsync: guardar en Archivos, AirDrop, WhatsApp, correo...
@@ -566,9 +573,10 @@ En el orden en que normalmente las recorre un usuario.
 ------------------------------------------------------------------------------------------
  auth.js  (ruta "/auth?codigo=...")
 ------------------------------------------------------------------------------------------
-  Destino del deep link de Google/Facebook. Normalmente el botón recibe el código
-  directamente (oauth.js), pero si el iPhone abre la app con el enlace, esta pantalla
-  canjea el código y abre la sesión. Si hay error, lo muestra con un botón "Volver".
+  Destino del deep link de Google/Facebook. El código lo canjea siempre el botón
+  (oauth.js). En Android el sistema además abre esta ruta con el enlace, así que aquí NO se
+  vuelve a canjear (el código es de un solo uso): solo se espera a que haya token y se pasa
+  a /personas. Si llegó ?mensaje=... (error), lo muestra con un botón "Volver".
 
 ------------------------------------------------------------------------------------------
  (app)/_layout.js  (zona privada)
@@ -683,11 +691,13 @@ INICIO DE SESIÓN CON CORREO
 
 INICIO CON GOOGLE O FACEBOOK
   1. AccesoProveedores -> entrar('google') -> iniciarConProveedor('google').
-  2. openAuthSessionAsync abre /api/auth/google; el backend redirige a Google.
+  2. openAuthSessionAsync abre /api/auth/google?retorno=<dirección de la app>. El backend
+     guarda esa dirección dentro del "state" y redirige a Google.
   3. El usuario acepta. Google vuelve al backend (callback), que crea o vincula la cuenta
-     y redirige a APP_REDIRECT_URL?codigo=... (un código de un solo uso).
-  4. El iPhone reconoce la dirección exp://, cierra el navegador y la app canjea el código
-     por { token, cuenta } con canjearCodigoOAuth(). Luego abrirSesion().
+     y redirige a <dirección de la app>?codigo=... (un código de un solo uso).
+     La dirección solo se usa si está permitida (APP_REDIRECT_URL o gestionpersonal://auth).
+  4. El celular reconoce la dirección (exp:// o gestionpersonal://), cierra el navegador y
+     la app canjea el código por { token, cuenta } con canjearCodigoOAuth(). Luego abrirSesion().
 
 CREAR UNA PERSONA CON TELÉFONO
   1. personas/index.js -> botón + -> /personas/formulario.

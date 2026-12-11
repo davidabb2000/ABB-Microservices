@@ -112,7 +112,8 @@ export default function Perfil() {
       <Tarjeta tono="avellana" style={estilos.bloque}>
         <Texto variante="subtitulo">Deep link de Google y Facebook</Texto>
         <Texto variante="pequeno" color={colores.carbon}>
-          Debe estar en la variable APP_REDIRECT_URL de srv-autenticacion (Render):
+          En Expo Go debe ser igual a APP_REDIRECT_URL de srv-autenticacion (Render). La app instalada
+          (gestionpersonal://auth) ya está permitida en el backend.
         </Texto>
         <Texto variante="fuerte" selectable style={estilos.url}>{urlRetornoApp()}</Texto>
       </Tarjeta>

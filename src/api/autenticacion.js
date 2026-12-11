@@ -30,7 +30,11 @@ export function obtenerPerfil() {
   return peticion('autenticacion', '/api/auth/perfil');
 }
 
-/** Dirección que se abre en el navegador para entrar con 'google' o 'facebook' */
-export function urlOAuth(proveedor) {
-  return config.api.autenticacion + '/api/auth/' + proveedor;
+/**
+ * Dirección que se abre en el navegador para entrar con 'google' o 'facebook'.
+ * "retorno" le dice al backend a qué dirección de la app debe volver
+ * (exp://... en Expo Go, gestionpersonal://auth en el APK).
+ */
+export function urlOAuth(proveedor, retorno) {
+  return config.api.autenticacion + '/api/auth/' + proveedor + '?retorno=' + encodeURIComponent(retorno);
 }

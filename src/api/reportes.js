@@ -21,10 +21,13 @@ export async function descargarReporte(token) {
   }
 }
 
-/** Abre el PDF con el visor del iPhone (Quick Look). Si no puede, abre el menú de compartir. */
+/**
+ * Abre el PDF: en el iPhone con Quick Look, en Android con la app de PDF instalada.
+ * Si no puede (por ejemplo, Android sin lector de PDF), abre el menú de compartir.
+ */
 export async function abrirReporte(archivo) {
   try {
-    await archivo.preview();
+    await File.preview(archivo, { mimeType: 'application/pdf', title: 'Reporte de personal' });
   } catch {
     await compartirReporte(archivo);
   }

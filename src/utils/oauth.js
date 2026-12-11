@@ -4,10 +4,9 @@ import { urlOAuth, canjearCodigoOAuth } from '../api/autenticacion';
 import { ErrorApi } from '../api/cliente';
 
 /**
- * Dirección a la que el backend devuelve al usuario después de Google o Facebook
- * (deep link). Debe ser igual a la variable APP_REDIRECT_URL de Render.
- *   En Expo Go:            exp://IP-DE-TU-PC:8081/--/auth
- *   En la app instalada:   gestionpersonal://auth
+ * Dirección a la que el backend devuelve al usuario después de Google o Facebook (deep link).
+ *   En Expo Go:            exp://IP-DE-TU-PC:8081/--/auth  (debe ser igual a APP_REDIRECT_URL en Render)
+ *   En la app instalada:   gestionpersonal://auth           (el backend ya la acepta)
  */
 export function urlRetornoApp() {
   return Linking.createURL('auth');
@@ -21,7 +20,8 @@ export function urlRetornoApp() {
  * Devuelve { token, cuenta }, o null si el usuario cerró la ventana.
  */
 export async function iniciarConProveedor(proveedor) {
-  const resultado = await WebBrowser.openAuthSessionAsync(urlOAuth(proveedor), urlRetornoApp());
+  const retorno = urlRetornoApp();
+  const resultado = await WebBrowser.openAuthSessionAsync(urlOAuth(proveedor, retorno), retorno);
 
   // El usuario cerró la ventana sin terminar
   if (resultado.type !== 'success') return null;

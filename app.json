@@ -9,7 +9,10 @@
     "userInterfaceStyle": "light",
     "ios": {
       "supportsTablet": false,
-      "bundleIdentifier": "co.sena.gestionpersonal"
+      "bundleIdentifier": "co.sena.gestionpersonal",
+      "config": {
+        "usesNonExemptEncryption": false
+      }
     },
     "android": {
       "package": "co.sena.gestionpersonal",
@@ -36,14 +39,24 @@
           "imageWidth": 140,
           "backgroundColor": "#F7F7F7"
         }
-      ]
+      ],
+      "expo-status-bar"
     ],
     "extra": {
       "api": {
         "autenticacion": "https://abb-srv-autenticacion.onrender.com",
         "gestion": "https://abb-srv-gestion.onrender.com",
         "reportes": "https://abb-srv-reportes.onrender.com"
+      },
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "868b4249-4e88-41fe-abc3-cbf9ca5cd75e"
       }
-    }
+    },
+    "owner": "getrxkt"
   }
 }
