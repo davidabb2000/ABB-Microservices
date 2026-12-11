@@ -63,11 +63,11 @@ async function login(req, res, next) {
   }
 }
 
-/** GET /api/auth/google | /api/auth/facebook -> redirección al proveedor */
+/** GET /api/auth/google | /api/auth/facebook[?retorno=deep-link] -> redirección al proveedor */
 function iniciarOAuth(proveedor) {
   return async (req, res, next) => {
     try {
-      const url = await oauthServicio.iniciar(proveedor);
+      const url = await oauthServicio.iniciar(proveedor, req.query.retorno);
       res.redirect(302, url);
     } catch (error) {
       next(error);

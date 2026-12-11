@@ -55,6 +55,14 @@ const entorno = Object.freeze({
   }),
   oauth: Object.freeze({
     appRedirectUrl: leer('APP_REDIRECT_URL', `${urlPublica}/api/auth/oauth/resultado`),
+    // Otras direcciones de retorno que la app puede pedir con ?retorno=... (separadas por coma).
+    // Por defecto, el deep link de la app instalada (APK de Android).
+    appRedirectUrlsPermitidas: Object.freeze(
+      leer('APP_REDIRECT_URLS_PERMITIDAS', 'gestionpersonal://auth')
+        .split(',')
+        .map((url) => url.trim())
+        .filter(Boolean)
+    ),
     minutosEstado: 10,
     minutosCodigo: 5,
     timeoutMs: Number(leer('OAUTH_TIMEOUT_MS', '10000')),

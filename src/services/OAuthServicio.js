@@ -25,10 +25,30 @@ class OAuthServicio {
     this.sesion = sesion;
   }
 
-  async iniciar(proveedor) {
+  /**
+   * La app puede pedir volver a otra dirección (?retorno=...), pero solo se acepta si es
+   * APP_REDIRECT_URL o está en APP_REDIRECT_URLS_PERMITIDAS. Si no, se usa APP_REDIRECT_URL.
+   * Así el mismo backend sirve a Expo Go (exp://...) y a la app instalada (gestionpersonal://auth).
+   */
+  direccionRetorno(retorno) {
+    const permitidas = [entorno.oauth.appRedirectUrl, ...entorno.oauth.appRedirectUrlsPermitidas];
+    return typeof retorno === 'string' && permitidas.includes(retorno) ? retorno : entorno.oauth.appRedirectUrl;
+  }
+
+  /** El state es "<aleatorio>.<retorno en base64url>": de ahí se recupera la dirección de retorno. */
+  retornoDesdeState(state) {
+    const partes = typeof state === 'string' ? state.split('.') : [];
+    if (partes.length !== 2) return entorno.oauth.appRedirectUrl;
+    return this.direccionRetorno(Buffer.from(partes[1], 'base64url').toString('utf8'));
+  }
+
+  async iniciar(proveedor, retorno) {
     const estrategia = FabricaEstrategias.crear(proveedor);
     estrategia.asegurarConfigurada();
-    const state = generarTokenAleatorio(32);
+    // El retorno viaja dentro del state. Como se guarda el hash del state completo,
+    // nadie puede cambiarlo por el camino; igual se vuelve a validar en el callback.
+    const destino = this.direccionRetorno(retorno);
+    const state = `${generarTokenAleatorio(32)}.${Buffer.from(destino).toString('base64url')}`;
     const expiraEn = new Date(Date.now() + entorno.oauth.minutosEstado * 60 * 1000);
     await this.estados.guardar({ stateHash: hashSeguro(state), proveedor, expiraEn });
     return estrategia.urlAutorizacion(state);
@@ -39,6 +59,7 @@ class OAuthServicio {
     const code = texto(consulta.code);
     const state = texto(consulta.state);
     const errorProveedor = texto(consulta.error);
+    const destino = this.retornoDesdeState(state);
 
     try {
       const estrategia = FabricaEstrategias.crear(proveedor);
@@ -68,19 +89,19 @@ class OAuthServicio {
       const cuenta = await estrategia.autenticar({ code });
       const codigo = await this.sesion.crearCodigoIntercambio(cuenta.id);
       logger.info(`Ingreso con ${proveedor} exitoso para la cuenta id=${cuenta.id}`);
-      return this.construirRedireccion({ codigo });
+      return this.construirRedireccion(destino, { codigo });
     } catch (error) {
       const codigoError = error instanceof ErrorOAuth ? error.codigoError : 'error_interno';
       const mensaje =
         error instanceof ErrorAplicacion ? error.message : 'Ocurrió un error inesperado al iniciar sesión';
       if (!(error instanceof ErrorAplicacion)) logger.error(`Error en el callback de ${proveedor}`, error);
       else logger.warn(`Callback de ${proveedor} terminó con error: ${codigoError}`);
-      return this.construirRedireccion({ error: codigoError, mensaje });
+      return this.construirRedireccion(destino, { error: codigoError, mensaje });
     }
   }
 
-  construirRedireccion(parametros) {
-    const url = new URL(entorno.oauth.appRedirectUrl);
+  construirRedireccion(destino, parametros) {
+    const url = new URL(destino);
     for (const [clave, valor] of Object.entries(parametros)) url.searchParams.set(clave, valor);
     return url.toString();
   }
